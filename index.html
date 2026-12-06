@@ -446,6 +446,25 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 
   <button class="btn-save" id="btn-kaydet" onclick="addRecord()">KAYDET</button>
 
+  <!-- EK SÜRE (evden çalışma vb.) -->
+  <div class="card" id="ek-card" style="margin-top:14px">
+    <div class="ctitle">Evden Çalışma / Ek Süre</div>
+    <div style="font-size:11px;color:var(--txt2);margin:-6px 0 12px;line-height:1.5">Güne bağlı değildir, doğrudan ayın mesai toplamına eklenir. Yol parası eklenmez.</div>
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <div style="flex:1">
+        <div class="plabel">Saat</div>
+        <input class="note-input" id="ek-saat" type="text" inputmode="numeric" placeholder="8" style="text-align:center" oninput="this.value=this.value.replace(/[^\d]/g,'')">
+      </div>
+      <div style="flex:1">
+        <div class="plabel">Dakika</div>
+        <input class="note-input" id="ek-dk" type="text" inputmode="numeric" placeholder="0" style="text-align:center" oninput="this.value=this.value.replace(/[^\d]/g,'')">
+      </div>
+    </div>
+    <input class="note-input" id="ek-not" type="text" placeholder="Not (opsiyonel) — ör. evden çalışma" style="margin-bottom:10px">
+    <button class="btn-save" onclick="addEk()" style="padding:12px">+ EKLE</button>
+    <div id="ek-list"></div>
+  </div>
+
   <!-- ÖZET STATS -->
   <div style="margin-top:14px">
     <div class="srow">
@@ -1500,12 +1519,71 @@ function confirmCancel(){
   _confirmCb=null;
 }
 
+// ── EK SÜRE (evden çalışma vb.) ────────────────────────
+// Güne bağlı olmayan, ayın toplamına eklenen süreler: mesai_ek_YYYY-MM = [{id,dk,not}]
+function getEk(k){
+  try{const a=JSON.parse(localStorage.getItem('mesai_ek_'+k)||'[]');return Array.isArray(a)?a:[];}
+  catch(e){return [];}
+}
+function saveEk(k,a){
+  if(a.length) localStorage.setItem('mesai_ek_'+k,JSON.stringify(a));
+  else localStorage.removeItem('mesai_ek_'+k);
+}
+function ekToplam(k){return getEk(k).reduce((s,e)=>s+(parseInt(e.dk,10)||0),0);}
+function allEkKeys(){
+  const ks=[];
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(k&&/^mesai_ek_\d{4}-\d{2}$/.test(k)) ks.push(k.replace('mesai_ek_',''));
+  }
+  return ks;
+}
+function addEk(){
+  const si=document.getElementById('ek-saat'),di=document.getElementById('ek-dk'),ni=document.getElementById('ek-not');
+  const h=parseInt(si.value,10)||0, m=parseInt(di.value,10)||0;
+  if(m>59){showToast('⚠️ Dakika 0-59 arası olmalı');return;}
+  const dk=h*60+m;
+  if(dk<=0){showToast('⚠️ Süre girin');return;}
+  const a=getEk(currentKey);
+  a.push({id:Date.now(),dk,not:ni.value.trim()});
+  saveEk(currentKey,a);
+  si.value='';di.value='';ni.value='';
+  refreshAll();
+  showToast(`✓ ${m2s(dk,true)} ${keyLabel(currentKey)} toplamına eklendi`);
+}
+function deleteEk(id){
+  const e=getEk(currentKey).find(x=>x.id===id);
+  if(!e) return;
+  showConfirm('Ek Süreyi Sil',`${m2s(e.dk,true)}${e.not?' ('+e.not+')':''} silinecek.`,()=>{
+    saveEk(currentKey,getEk(currentKey).filter(x=>x.id!==id));
+    refreshAll();showToast('Ek süre silindi');
+  });
+}
+function renderEkList(){
+  const el=document.getElementById('ek-list');
+  if(!el) return;
+  const a=getEk(currentKey);
+  if(!a.length){el.innerHTML='';return;}
+  const u=payNum(currentKey,'saatlikUcret');
+  const tot=a.reduce((s,e)=>s+(parseInt(e.dk,10)||0),0);
+  el.innerHTML=`<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:8px">`+
+    a.map(e=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
+      <div style="min-width:0;flex:1">
+        <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:var(--green)">${m2s(e.dk,true)}${u>0?` <span style="font-size:11px;color:var(--txt2);font-weight:400">${fmoney((e.dk/60)*u)}</span>`:''}</div>
+        ${e.not?`<div style="font-size:11px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(e.not)}</div>`:''}
+      </div>
+      <button onclick="deleteEk(${e.id})" style="background:none;border:1px solid var(--border2);border-radius:8px;color:var(--red);font-size:12px;padding:5px 9px;cursor:pointer">✕</button>
+    </div>`).join('')+
+    `<div style="display:flex;justify-content:space-between;padding-top:8px;font-size:12px;color:var(--txt2)"><span>Bu ay toplam ek süre</span><span style="font-family:'DM Mono',monospace;font-weight:700;color:var(--green)">${m2s(tot,true)}</span></div></div>`;
+}
+
 function clearMonth(){
   showConfirm(
     keyLabel(currentKey)+' Ayını Sil',
-    'Bu aydaki tüm kayıtlar kalıcı olarak silinecek. Geri alınamaz.',
+    'Bu aydaki tüm kayıtlar (ek süreler dahil) kalıcı olarak silinecek. Geri alınamaz.',
     ()=>{
       localStorage.removeItem('mesai_'+currentKey);
+      localStorage.removeItem('mesai_ek_'+currentKey);
       renderList();updateStats();renderArchive();showToast('Ay temizlendi');
     }
   );
@@ -1540,7 +1618,8 @@ function recalcAllRecords(){
 // ── STATS ──────────────────────────────────────────────
 function updateStats(){
   const recs=getRecs(currentKey);
-  const totalM=recs.reduce((s,r)=>s+(r.pending?0:(r.mesaiMin||0)),0);
+  const totalM=recs.reduce((s,r)=>s+(r.pending?0:(r.mesaiMin||0)),0)+ekToplam(currentKey);
+  renderEkList();
   // Gerçek sabah gecikmesi (gün net pozitif olsa bile ayrıca sayılır)
   const gecToplam=recs.reduce((s,r)=>s+(r.pending?0:(r.gecMin||0)),0);
   const toplamMesaiBrut=totalM+gecToplam; // gecikme geri eklenmiş, gerçek (bürüt) fazla mesai
@@ -1754,7 +1833,7 @@ function renderKayitDayList(){
 
 // ── ARCHIVE ────────────────────────────────────────────
 function renderArchive(){
-  const keys=allKeys();
+  const keys=[...new Set([...allKeys(),...allEkKeys()])].sort().reverse();
   const el=document.getElementById('arc-list');
   if(keys.length===0){
     el.innerHTML='<div class="empty"><div class="empty-ico">🗂</div><div class="empty-txt">Henüz hiç kayıt yok.</div></div>';
@@ -1763,10 +1842,11 @@ function renderArchive(){
   el.innerHTML=keys.map(k=>{
     const u=payNum(k,'saatlikUcret');
     const recs=getRecs(k);
-    const total=recs.reduce((s,r)=>s+(r.mesaiMin||0),0);
+    const ekM=ekToplam(k);
+    const total=recs.reduce((s,r)=>s+(r.mesaiMin||0),0)+ekM;
     const ucret=u>0?fmoney((total/60)*u):null;
     return `<div class="arc-row${k===currentKey?' cur':''}" onclick="goToMonth('${k}')">
-      <div><div class="arc-month">${keyLabel(k)}</div><div class="arc-count">${recs.length} kayıt</div></div>
+      <div><div class="arc-month">${keyLabel(k)}</div><div class="arc-count">${recs.length} kayıt${ekM?` · ek ${m2s(ekM,true)}`:''}</div></div>
       <div class="arc-stats">
         <div class="arc-mesai ${total<0?'red':''}">${m2s(total,total!==0)}</div>
         ${ucret?`<div class="arc-ucret">${ucret}</div>`:''}
@@ -2238,7 +2318,7 @@ function calcMaasForKey(key){
   // Maaş bir önceki ayın mesai+yol+sabit toplamı
   const pk=prevMonthKey(key);
   const recs=getRecs(pk);
-  const totalM=recs.reduce((s,r)=>s+(r.mesaiMin||0),0);
+  const totalM=recs.reduce((s,r)=>s+(r.mesaiMin||0),0)+ekToplam(pk);
   const u=payNum(pk,'saatlikUcret');
   const y=payNum(pk,'yolParasi');
   const maas=payNum(pk,'toplamMaas');
