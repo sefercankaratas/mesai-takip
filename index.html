@@ -677,7 +677,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
     <div class="ctitle">Hakkında</div>
     <div style="font-size:12px;color:var(--txt2);line-height:1.9">
       Her ay ayrı kaydedilir, geçmiş aylar silinmez.<br>
-      📱 <em style="color:var(--gold)">Paylaş → Ana Ekrana Ekle</em> ile uygulama gibi kullanın.
+      📱 <em style="color:var(--gold)">Paylaş → Ana Ekrana Ekle</em> ile uygulama gibi kullanın.<br>
+      <span style="color:var(--txt3);font-size:11px">Sürüm: <span id="app-version"></span></span>
     </div>
   </div>
 
@@ -810,6 +811,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 </div>
 
 <script>
+// ── SÜRÜM ──────────────────────────────────────────────
+// Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
+const APP_VERSION='2026-12-06.4';
+
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const GUN_ADLARI=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
@@ -2710,7 +2715,28 @@ function showToast(msg){
   localStorage.setItem('mesai_demo_seeded','1');
 })();
 
+// ── GÜNCELLEME KONTROLÜ ────────────────────────────────
+// Ana ekran uygulaması sayfayı önbellekten açabiliyor. Sunucudaki sürümü önbelleksiz
+// okuyup farklıysa yeni adresle (?v=...) yeniden yükle; aynı sürüme ikinci kez denemez.
+function checkForUpdate(){
+  if(location.protocol!=='https:'&&location.hostname!=='localhost') return;
+  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'})
+    .then(r=>r.ok?r.text():'')
+    .then(t=>{
+      const m=t.match(/const APP_VERSION='([^']+)'/);
+      if(!m||m[1]===APP_VERSION) return;
+      if(sessionStorage.getItem('mesai_update_tried')===m[1]) return;
+      sessionStorage.setItem('mesai_update_tried',m[1]);
+      showToast('🔄 Yeni sürüm yükleniyor…');
+      setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(m[1])),700);
+    })
+    .catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
+
 // ── INIT ───────────────────────────────────────────────
+{const av=document.getElementById('app-version');if(av)av.textContent=APP_VERSION;}
+setTimeout(checkForUpdate,800);
 document.getElementById('set-izin-toplam').value=gunShow(settings.izinToplam);
 initTheme();
 refreshAll();
