@@ -333,6 +333,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 .picker-btn:active,.picker-btn.focus{border-color:var(--gold)}
 .picker-btn.placeholder{color:var(--txt3);font-size:14px;letter-spacing:0}
 select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;display:block}
+.time-wrap{position:relative}
+input.time-inp{-webkit-appearance:none;appearance:none;display:block;height:48px;text-align:center;min-width:0}
+input.time-inp::-webkit-date-and-time-value{text-align:center}
+.time-ph{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  pointer-events:none;color:var(--txt3);font-size:14px;font-family:'DM Mono',monospace}
+.time-wrap.empty .time-ph{display:flex}
+.time-wrap.empty input.time-inp{color:transparent}
 
 .dd-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .dd-stat{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
@@ -426,13 +433,13 @@ select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;di
     <!-- GİRİŞ -->
     <div style="margin-bottom:12px">
       <div class="plabel">Giriş Saati</div>
-      <button class="picker-btn placeholder" id="btn-giris" onclick="openPicker('giris')">Saat seçin</button>
+      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-giris" onfocus="timeFocus('giris')" onchange="timeChange('giris',this.value)"><span class="time-ph">Saat seçin</span></div>
     </div>
 
     <!-- ÇIKIŞ -->
     <div style="margin-bottom:12px">
       <div class="plabel">Çıkış Saati</div>
-      <button class="picker-btn placeholder" id="btn-cikis" onclick="openPicker('cikis')">Saat seçin</button>
+      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-cikis" onfocus="timeFocus('cikis')" onchange="timeChange('cikis',this.value)"><span class="time-ph">Saat seçin</span></div>
     </div>
 
     <!-- CUMARTESİ -->
@@ -639,11 +646,11 @@ select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;di
     <div class="set-hint" id="saat-scope-hint" style="margin:-4px 0 10px"></div>
     <div class="set-row">
       <div class="set-label">İş Başlangıç Saati</div>
-      <button class="picker-btn" id="btn-set-baslangic" onclick="openPicker('set-baslangic')">—</button>
+      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-set-baslangic" onblur="timeChange('set-baslangic',this.value)"><span class="time-ph">—</span></div>
     </div>
     <div class="set-row">
       <div class="set-label">Normal Mesai Bitiş Saati</div>
-      <button class="picker-btn" id="btn-set-bitis" onclick="openPicker('set-bitis')">—</button>
+      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-set-bitis" onblur="timeChange('set-bitis',this.value)"><span class="time-ph">—</span></div>
     </div>
     <div class="set-hint" id="sure-hint"></div>
   </div>
@@ -780,11 +787,11 @@ select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;di
     <div class="edit-sheet-body">
       <div class="edit-field">
         <div class="edit-label">Giriş Saati</div>
-        <button class="picker-btn" id="btn-edit-giris" onclick="openPicker('edit-giris')">—</button>
+        <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-edit-giris" onfocus="timeFocus('edit-giris')" onchange="timeChange('edit-giris',this.value)"><span class="time-ph">Saat seçin</span></div>
       </div>
       <div class="edit-field">
         <div class="edit-label">Çıkış Saati</div>
-        <button class="picker-btn" id="btn-edit-cikis" onclick="openPicker('edit-cikis')">—</button>
+        <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-edit-cikis" onfocus="timeFocus('edit-cikis')" onchange="timeChange('edit-cikis',this.value)"><span class="time-ph">Saat seçin</span></div>
       </div>
       <div class="edit-field">
         <div class="edit-label">Not</div>
@@ -825,7 +832,7 @@ select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;di
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-07.7';
+const APP_VERSION='2026-12-07.8';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1214,8 +1221,41 @@ function updatePickerButtons(){
       gb.style.color=isSun?'var(--red)':isSat?'var(--blue)':'';
     }else{fillGunSelect(gb);gb.value='';gb.classList.add('placeholder');gb.style.color='';}
   }
-  if(gi){if(selGiris){gi.textContent=selGiris;gi.classList.remove('placeholder')}else{gi.textContent='Saat seçin';gi.classList.add('placeholder')}}
-  if(gc){if(selCikis){gc.textContent=selCikis;gc.classList.remove('placeholder')}else{gc.textContent='Saat seçin';gc.classList.add('placeholder')}}
+  setTimeInp(gi,selGiris);
+  setTimeInp(gc,selCikis);
+}
+// Saat alanları telefonun kendi saat seçicisini kullanır (input type=time)
+function setTimeInp(el,v){
+  if(!el) return;
+  if(document.activeElement!==el||el.value!==(v||'')) el.value=v||'';
+  el.parentElement.classList.toggle('empty',!v);
+}
+function timeVal(t){
+  return t==='giris'?selGiris:t==='cikis'?selCikis:t==='edit-giris'?editState.giris:t==='edit-cikis'?editState.cikis:null;
+}
+function nowHM(){const n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes());}
+// Boş alana dokununca varsayılan gelsin: giriş = ayarlardaki iş başlangıcı (sabit), çıkış = telefonun şu anki saati
+function timeFocus(t){
+  if(timeVal(t)) return;
+  const v=(t==='giris'||t==='edit-giris')?saatFor(currentKey).baslangic:nowHM();
+  timeChange(t,v);
+}
+function timeChange(t,v){
+  v=v?v.slice(0,5):null;
+  if(t==='giris') selGiris=v;
+  else if(t==='cikis') selCikis=v;
+  else if(t==='edit-giris'){editState.giris=v;updateEditButtons();return}
+  else if(t==='edit-cikis'){editState.cikis=v;updateEditButtons();return}
+  else if(t==='set-baslangic'||t==='set-bitis'){
+    const field=t==='set-baslangic'?'baslangic':'bitis';
+    if(v&&saatFor(currentKey)[field]!==v){
+      setSaat(currentKey,field,v);
+      showToast(currentKey<getTodayKey()?`✓ Sadece ${keyLabel(currentKey)} saatleri güncellendi`:`✓ ${keyLabel(currentKey)} ve sonrası güncellendi`);
+    }
+    saveSettings();
+    return;
+  }
+  updatePickerButtons();
 }
 
 // ── UTILS ──────────────────────────────────────────────
@@ -1318,8 +1358,8 @@ function updateSettingsUI(){
   const bb=document.getElementById('btn-set-baslangic');
   const bbt=document.getElementById('btn-set-bitis');
   const sa=saatFor(currentKey);
-  if(bb) bb.textContent=sa.baslangic;
-  if(bbt) bbt.textContent=sa.bitis;
+  setTimeInp(bb,sa.baslangic);
+  setTimeInp(bbt,sa.bitis);
   const sh=document.getElementById('sure-hint');
   if(sh) sh.innerHTML=`Günlük standart: <b>${m2s(stdMin())}</b> — ${sa.baslangic}→${sa.bitis}`;
   const ssh=document.getElementById('saat-scope-hint');
@@ -1539,11 +1579,8 @@ function openEdit(ts){
 function updateEditButtons(){
   const bg=document.getElementById('btn-edit-giris');
   const bc=document.getElementById('btn-edit-cikis');
-  if(bg){bg.textContent=editState.giris||'—';bg.classList.remove('placeholder')}
-  if(bc){
-    if(editState.cikis){bc.textContent=editState.cikis;bc.classList.remove('placeholder')}
-    else{bc.textContent='Saat seçin';bc.classList.add('placeholder')}
-  }
+  setTimeInp(bg,editState.giris);
+  setTimeInp(bc,editState.cikis);
 }
 function saveEdit(){
   if(!editState.ts)return;
