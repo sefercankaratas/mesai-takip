@@ -465,7 +465,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
       </span>
     </button>
     <div id="ek-body" style="display:none;padding:0 14px 12px">
-      <div style="font-size:11px;color:var(--txt2);margin-bottom:8px;line-height:1.4">Güne bağlı değil, ayın toplamına eklenir. Yol parası eklenmez.</div>
+      <div style="font-size:11px;color:var(--txt2);margin-bottom:8px;line-height:1.4">Ayın mesai toplamına eklenir. Yol parası eklenmez.</div>
+      <select class="note-input" id="ek-gun" style="padding:10px;margin-bottom:8px;-webkit-appearance:none;appearance:none;text-align:center"></select>
       <div style="display:flex;gap:8px;margin-bottom:8px">
         <input class="note-input" id="ek-saat" type="text" inputmode="numeric" placeholder="Saat" style="flex:1;min-width:0;text-align:center;padding:10px" oninput="this.value=this.value.replace(/[^\d]/g,'')">
         <input class="note-input" id="ek-dk" type="text" inputmode="numeric" placeholder="Dk" style="flex:1;min-width:0;text-align:center;padding:10px" oninput="this.value=this.value.replace(/[^\d]/g,'')">
@@ -822,7 +823,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-07.3';
+const APP_VERSION='2026-12-07.5';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1598,21 +1599,45 @@ function allEkKeys(){
 }
 function addEk(){
   const si=document.getElementById('ek-saat'),di=document.getElementById('ek-dk'),ni=document.getElementById('ek-not');
+  const gs=document.getElementById('ek-gun');
+  const gun=parseInt(gs&&gs.value,10)||0;
+  if(!gun){showToast('⚠️ Gün seçin');return;}
   const h=parseInt(si.value,10)||0, m=parseInt(di.value,10)||0;
   if(m>59){showToast('⚠️ Dakika 0-59 arası olmalı');return;}
   const dk=h*60+m;
   if(dk<=0){showToast('⚠️ Süre girin');return;}
   const a=getEk(currentKey);
-  a.push({id:Date.now(),dk,not:ni.value.trim()});
+  a.push({id:Date.now(),gun,dk,not:ni.value.trim()});
   saveEk(currentKey,a);
   si.value='';di.value='';ni.value='';
   refreshAll();
-  showToast(`✓ ${m2s(dk,true)} ${keyLabel(currentKey)} toplamına eklendi`);
+  showToast(`✓ ${dayMonthLabel(gun,currentKey)}: ${m2s(dk,true)} eklendi`);
 }
+// Ek süre gün listesi: ayın günleri; bu aydaysa bugün seçili gelir, seçim korunur
+function fillEkGun(){
+  const s=document.getElementById('ek-gun');
+  if(!s) return;
+  if(s.dataset.key===currentKey&&s.options.length) return; // aynı ay: kullanıcının seçimini bozma
+  const[y,mo]=currentKey.split('-').map(Number);
+  const n=new Date(y,mo,0).getDate();
+  let html='<option value="">Gün seçin</option>';
+  for(let d=1;d<=n;d++) html+=`<option value="${d}">${dayMonthLabel(d,currentKey)}</option>`;
+  s.innerHTML=html;
+  s.dataset.key=currentKey;
+  s.value=currentKey===getTodayKey()?String(now().getDate()):'';
+}
+// Ek süre satırının etiketi: "12 Aralık Perşembe · not" (eski, günsüz kayıtlarda sadece not)
+function ekLabel(e){
+  const g=e.gun?dayMonthLabel(e.gun,currentKey):'';
+  const n=e.not?escapeHtml(e.not):'';
+  return g&&n?`${g} · ${n}`:(g||n||'Ek süre');
+}
+// Güne göre sıralı (günsüz eski kayıtlar sonda)
+function ekSirali(a){return a.slice().sort((x,y)=>(x.gun||99)-(y.gun||99)||x.id-y.id);}
 function deleteEk(id){
   const e=getEk(currentKey).find(x=>x.id===id);
   if(!e) return;
-  showConfirm('Ek Süreyi Sil',`${m2s(e.dk,true)}${e.not?' ('+e.not+')':''} silinecek.`,()=>{
+  showConfirm('Ek Süreyi Sil',`${e.gun?dayMonthLabel(e.gun,currentKey)+' · ':''}${m2s(e.dk,true)}${e.not?' ('+e.not+')':''} silinecek.`,()=>{
     saveEk(currentKey,getEk(currentKey).filter(x=>x.id!==id));
     refreshAll();showToast('Ek süre silindi');
   });
@@ -1627,7 +1652,8 @@ function toggleEk(force){
 function renderEkList(){
   const el=document.getElementById('ek-list');
   if(!el) return;
-  const a=getEk(currentKey);
+  fillEkGun();
+  const a=ekSirali(getEk(currentKey));
   const badge=document.getElementById('ek-total-badge');
   if(badge){const t=ekToplam(currentKey);badge.textContent=t?m2s(t,true):'';}
   if(!a.length){el.innerHTML='';return;}
@@ -1637,7 +1663,7 @@ function renderEkList(){
     a.map(e=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
       <div style="min-width:0;flex:1">
         <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:var(--green)">${m2s(e.dk,true)}${u>0?` <span style="font-size:11px;color:var(--txt2);font-weight:400">${fmoney((e.dk/60)*u)}</span>`:''}</div>
-        ${e.not?`<div style="font-size:11px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(e.not)}</div>`:''}
+        <div style="font-size:11px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ekLabel(e)}</div>
       </div>
       <button onclick="deleteEk(${e.id})" style="background:none;border:1px solid var(--border2);border-radius:8px;color:var(--red);font-size:12px;padding:5px 9px;cursor:pointer">✕</button>
     </div>`).join('')+
@@ -2681,8 +2707,8 @@ function renderListItems(){
     });
   }
   // Güne bağlı olmayan ek süreler (evden çalışma vb.) listenin sonunda
-  let eks=getEk(currentKey);
-  if(_filterQuery) eks=eks.filter(e=>(e.not||'').toLowerCase().includes(_filterQuery)||'evden ek süre'.includes(_filterQuery));
+  let eks=ekSirali(getEk(currentKey));
+  if(_filterQuery) eks=eks.filter(e=>(e.not||'').toLowerCase().includes(_filterQuery)||(e.gun&&(dayMonthLabel(e.gun,currentKey).toLowerCase().includes(_filterQuery)||String(e.gun)===_filterQuery))||'evden ek süre'.includes(_filterQuery));
   let ekHtml='';
   if(eks.length){
     const et=eks.reduce((s,e)=>s+(parseInt(e.dk,10)||0),0);
@@ -2692,7 +2718,7 @@ function renderListItems(){
       <div class="week-hdr-val" style="color:var(--green)">${m2s(et,true)}</div>
     </div>`+eks.map(e=>`<div class="day-sum" onclick="switchTab('kayit');toggleEk(true);document.getElementById('ek-card').scrollIntoView({block:'center'})" style="cursor:pointer;background:var(--s1);padding:12px 14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div style="min-width:0;font-size:13px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.not?escapeHtml(e.not):'Ek süre'}</div>
+        <div style="min-width:0;font-size:13px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ekLabel(e)}</div>
         <div style="text-align:right;flex-shrink:0">
           <div class="ds-mesai plus">${m2s(e.dk,true)}</div>
           ${u>0?`<div class="ds-ucret">${fmoney((e.dk/60)*u)}</div>`:''}
@@ -2825,22 +2851,32 @@ function showToast(msg){
 })();
 
 // ── GÜNCELLEME KONTROLÜ ────────────────────────────────
-// Ana ekran uygulaması sayfayı önbellekten açabiliyor. Sunucudaki sürümü önbelleksiz
-// okuyup farklıysa yeni adresle (?v=...) yeniden yükle; aynı sürüme ikinci kez denemez.
+// Ana ekran uygulaması sayfayı önbellekten açabiliyor. Sayfayı cache:'reload' ile
+// ağdan alırız: bu, telefonun o adres için tuttuğu kopyayı da yeniler, böylece bir
+// sonraki açılış doğrudan yeni sürümle başlar. Sürüm farklıysa bir kez sessizce
+// yenilenir; kopya yine de eski kalırsa bir kez ?v= ile denenir, sonra bırakılır.
 function checkForUpdate(){
   if(location.protocol!=='https:'&&location.hostname!=='localhost') return;
-  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'})
+  fetch(location.pathname,{cache:'reload'})
     .then(r=>r.ok?r.text():'')
     .then(t=>{
       const m=t.match(/const APP_VERSION='([^']+)'/);
-      if(!m||m[1]===APP_VERSION) return;
-      if(sessionStorage.getItem('mesai_update_tried')===m[1]) return;
-      sessionStorage.setItem('mesai_update_tried',m[1]);
-      showToast('🔄 Yeni sürüm yükleniyor…');
-      setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(m[1])),700);
+      if(!m) return;
+      if(m[1]===APP_VERSION){localStorage.removeItem('mesai_update_tried');return;}
+      const tried=localStorage.getItem('mesai_update_tried');
+      if(tried===m[1]+'|query') return; // iki yol da denendi: döngüye girme
+      if(tried===m[1]+'|reload'){
+        localStorage.setItem('mesai_update_tried',m[1]+'|query');
+        location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));
+        return;
+      }
+      localStorage.setItem('mesai_update_tried',m[1]+'|reload');
+      location.reload();
     })
     .catch(()=>{});
 }
+// Önceki sürümün eklediği ?v=... parametresini adres çubuğundan temizle
+if(/[?&]v=/.test(location.search)) history.replaceState(null,'',location.pathname);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
 
 // ── INIT ───────────────────────────────────────────────
