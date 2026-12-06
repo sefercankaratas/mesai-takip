@@ -617,6 +617,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 
   <div class="card">
     <div class="ctitle">Ücret</div>
+    <div class="set-hint" id="pay-scope-hint" style="margin:-4px 0 10px"></div>
     <div class="set-row">
       <div class="set-label">Saatlik Mesai Ücreti (₺)</div>
       <input class="set-input" type="text" inputmode="numeric" id="set-ucret" placeholder="—" oninput="fmtInput(this)" onblur="fmtBlur(this,'saatlikUcret')" onfocus="fmtFocus(this,'saatlikUcret')">
@@ -823,6 +824,46 @@ if(!settings.yolParasi) settings.yolParasi='';
 if(!settings.toplamMaas) settings.toplamMaas='';
 if(!settings.bankaMaas)  settings.bankaMaas='';
 if(!settings.izinToplam) settings.izinToplam='';
+
+// ── ÜCRET GEÇMİŞİ ──────────────────────────────────────
+// Ücret/maaş değerleri aya göre saklanır: {"YYYY-MM": {...}} — bir ay, kendisine
+// eşit veya önceki en yakın kaydın değerlerini kullanır. "0000-00" = başlangıç değeri.
+const PAY_FIELDS=['saatlikUcret','yolParasi','toplamMaas','bankaMaas'];
+const PAY_KEY='mesai_ucret_gecmis';
+function pickPay(src){const o={};PAY_FIELDS.forEach(f=>o[f]=(src&&src[f])||'');return o;}
+function loadPayHist(){
+  let h=null;
+  try{h=JSON.parse(localStorage.getItem(PAY_KEY)||'null');}catch(e){h=null;}
+  if(!h||typeof h!=='object'||!Object.keys(h).length){
+    h={'0000-00':pickPay(settings)};
+    localStorage.setItem(PAY_KEY,JSON.stringify(h));
+  }
+  return h;
+}
+let payHist=loadPayHist();
+function savePayHist(){localStorage.setItem(PAY_KEY,JSON.stringify(payHist));}
+function payFor(key){
+  let best=null;
+  Object.keys(payHist).sort().forEach(k=>{if(k<=key)best=k;});
+  return pickPay(best?payHist[best]:null);
+}
+function payNum(key,field){return parseFloat(payFor(key)[field])||0;}
+function nextMonthKey(key){
+  const[y,m]=key.split('-').map(Number);
+  const d=new Date(y,m,1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+function setPay(key,field,val){
+  // Geçmiş ayda yapılan değişiklik sadece o ayı etkilesin: sonraki ayı eski değerle sabitle
+  if(key<getTodayKey()){
+    const nk=nextMonthKey(key);
+    if(!payHist[nk]) payHist[nk]=payFor(nk);
+  }
+  const cur=payFor(key);
+  cur[field]=val;
+  payHist[key]=cur;
+  savePayHist();
+}
 
 // form selections
 let selGun=null, selGiris=null, selCikis=null;
@@ -1140,13 +1181,19 @@ function fmtInput(el){
 function fmtBlur(el,key){
   const raw=el.value.replace(/[^\d]/g,'');
   const num=parseInt(raw,10)||0;
-  settings[key]=num>0?String(num):'';
+  const val=num>0?String(num):'';
   el.value=num>0?'₺'+num.toLocaleString('tr-TR'):'';
+  if(PAY_FIELDS.includes(key)){
+    if(payFor(currentKey)[key]===val) return; // değişiklik yok
+    setPay(currentKey,key,val);
+    showToast(currentKey<getTodayKey()?`✓ Sadece ${keyLabel(currentKey)} güncellendi`:`✓ ${keyLabel(currentKey)} ve sonrası güncellendi`);
+  } else settings[key]=val;
   saveSettings();
 }
 function fmtFocus(el,key){
   // Düzenleme için sadece rakam göster
-  const v=settings[key]?settings[key]:'';
+  const src=PAY_FIELDS.includes(key)?payFor(currentKey):settings;
+  const v=src[key]?src[key]:'';
   const num=parseInt(v,10);
   el.value=num>0?num.toLocaleString('tr-TR'):'';
 }
@@ -1185,22 +1232,27 @@ function updateSettingsUI(){
   const sh=document.getElementById('sure-hint');
   if(sh) sh.innerHTML=`Günlük standart: <b>${m2s(stdMin())}</b> — ${settings.baslangic}→${settings.bitis}`;
   const sit=document.getElementById('set-izin-toplam');if(sit&&document.activeElement!==sit)sit.value=gunShow(settings.izinToplam);
-  const u=parseFloat(settings.saatlikUcret);
+  const pay=payFor(currentKey);
+  const ph=document.getElementById('pay-scope-hint');
+  if(ph) ph.innerHTML=currentKey<getTodayKey()
+    ? `📅 <b>${keyLabel(currentKey)}</b> değerleri gösteriliyor. Değiştirirsen <b>sadece bu ay</b> etkilenir.`
+    : `📅 <b>${keyLabel(currentKey)}</b> değerleri gösteriliyor. Değiştirirsen bu ay ve sonraki aylar etkilenir, geçmiş aylar değişmez.`;
+  const u=parseFloat(pay.saatlikUcret);
   const uh=document.getElementById('ucret-hint');
   if(uh) uh.innerHTML=u>0?`1 saat mesai = <b>₺${u.toFixed(0)}</b>`:'Hesaplama için giriniz';
-  const y=parseFloat(settings.yolParasi);
+  const y=parseFloat(pay.yolParasi);
   const yh=document.getElementById('yol-hint');
   if(yh) yh.innerHTML=y>0?`Her kayıt günü <b>₺${y.toFixed(0)}</b> eklenir`:'Her kayıt günü için eklenir';
-  const m=parseFloat(settings.toplamMaas),b=parseFloat(settings.bankaMaas);
+  const m=parseFloat(pay.toplamMaas),b=parseFloat(pay.bankaMaas);
   const mh=document.getElementById('maas-hint');
   if(mh) mh.innerHTML=m>0?`<b>${fmoney(m)}</b> toplam maaş`:'Aylık brüt/net maaşınız';
   const bh=document.getElementById('banka-hint');
   if(bh) bh.innerHTML=(m>0&&b>0)?`Elden: <b>${fmoney(m-b)}</b>`:'Fark elden ödenir';
   // sync inputs
-  const su2=document.getElementById('set-ucret');if(su2&&document.activeElement!==su2)su2.value=fmtShow(settings.saatlikUcret);
-  const sy=document.getElementById('set-yol');if(sy&&document.activeElement!==sy)sy.value=fmtShow(settings.yolParasi);
-  const sm=document.getElementById('set-maas');if(sm&&document.activeElement!==sm)sm.value=fmtShow(settings.toplamMaas);
-  const sbk=document.getElementById('set-banka');if(sbk&&document.activeElement!==sbk)sbk.value=fmtShow(settings.bankaMaas);
+  const su2=document.getElementById('set-ucret');if(su2&&document.activeElement!==su2)su2.value=fmtShow(pay.saatlikUcret);
+  const sy=document.getElementById('set-yol');if(sy&&document.activeElement!==sy)sy.value=fmtShow(pay.yolParasi);
+  const sm=document.getElementById('set-maas');if(sm&&document.activeElement!==sm)sm.value=fmtShow(pay.toplamMaas);
+  const sbk=document.getElementById('set-banka');if(sbk&&document.activeElement!==sbk)sbk.value=fmtShow(pay.bankaMaas);
 }
 
 // ── RECORD LOGIC ───────────────────────────────────────
@@ -1492,9 +1544,9 @@ function updateStats(){
   // Gerçek sabah gecikmesi (gün net pozitif olsa bile ayrıca sayılır)
   const gecToplam=recs.reduce((s,r)=>s+(r.pending?0:(r.gecMin||0)),0);
   const toplamMesaiBrut=totalM+gecToplam; // gecikme geri eklenmiş, gerçek (bürüt) fazla mesai
-  const u=parseFloat(settings.saatlikUcret)||0;
+  const u=payNum(currentKey,'saatlikUcret');
   const ucret=u>0?fmoney((totalM/60)*u):'₺—';
-  const y=parseFloat(settings.yolParasi)||0;
+  const y=payNum(currentKey,'yolParasi');
   const yolGun=recs.length;
   const yolUcret=y>0?fmoney(yolGun*y):'₺—';
 
@@ -1528,8 +1580,8 @@ function updateStats(){
 
 
   // elden alınacak hesabı
-  const maas=parseFloat(settings.toplamMaas)||0;
-  const banka=parseFloat(settings.bankaMaas)||0;
+  const maas=payNum(currentKey,'toplamMaas');
+  const banka=payNum(currentKey,'bankaMaas');
   const eldenMaas=maas-banka;
   const mesaiUcret=u>0?(totalM/60)*u:0;
   const yolToplam=y*yolGun;
@@ -1612,7 +1664,7 @@ function makeDayCard(r,showEdit){
   const neg=r.mesaiMin<0, zero=r.mesaiMin===0;
   const mesaiStr=r.pending?'Çıkış bekleniyor':(zero?'—':m2s(r.mesaiMin,true));
   const mesaiCls=r.pending?'zero':(neg?'minus':zero?'zero':'plus');
-  const u=parseFloat(settings.saatlikUcret)||0;
+  const u=payNum(currentKey,'saatlikUcret');
   const ucretVal=!r.pending&&u>0&&!zero?fmoney((r.mesaiMin/60)*u):'';
   const ucretCls=neg?'ds-mesai minus':'ds-ucret';
   const noteRow=r.not?`<div class="ds-bottom"><div class="ds-note">${escapeHtml(r.not)}</div></div>`:'';
@@ -1708,8 +1760,8 @@ function renderArchive(){
     el.innerHTML='<div class="empty"><div class="empty-ico">🗂</div><div class="empty-txt">Henüz hiç kayıt yok.</div></div>';
     return;
   }
-  const u=parseFloat(settings.saatlikUcret)||0;
   el.innerHTML=keys.map(k=>{
+    const u=payNum(k,'saatlikUcret');
     const recs=getRecs(k);
     const total=recs.reduce((s,r)=>s+(r.mesaiMin||0),0);
     const ucret=u>0?fmoney((total/60)*u):null;
@@ -2187,9 +2239,9 @@ function calcMaasForKey(key){
   const pk=prevMonthKey(key);
   const recs=getRecs(pk);
   const totalM=recs.reduce((s,r)=>s+(r.mesaiMin||0),0);
-  const u=parseFloat(settings.saatlikUcret)||0;
-  const y=parseFloat(settings.yolParasi)||0;
-  const maas=parseFloat(settings.toplamMaas)||0;
+  const u=payNum(pk,'saatlikUcret');
+  const y=payNum(pk,'yolParasi');
+  const maas=payNum(pk,'toplamMaas');
   const mesaiUcret=u>0?(totalM/60)*u:0;
   const yolToplam=y*recs.length;
   return maas>0?(maas+mesaiUcret+yolToplam):0;
@@ -2323,14 +2375,13 @@ function importData(e){
       if(s.toplamMaas!==undefined) settings.toplamMaas=s.toplamMaas;
       if(s.bankaMaas!==undefined) settings.bankaMaas=s.bankaMaas;
       if(s.izinToplam!==undefined) settings.izinToplam=s.izinToplam;
+      // Ücret geçmişi: yedekte yoksa (eski yedek) yedekteki ayarlardan başlat
+      if(!(PAY_KEY in data)) localStorage.removeItem(PAY_KEY);
+      payHist=loadPayHist();
       // currentKey'i güncelle
       const savedKey=localStorage.getItem('mesai_current');
       if(savedKey) currentKey=savedKey;
-      // UI'yı güncelle
-      document.getElementById('set-ucret').value=fmtShow(settings.saatlikUcret);
-      document.getElementById('set-yol').value=fmtShow(settings.yolParasi);
-      document.getElementById('set-maas').value=fmtShow(settings.toplamMaas);
-      document.getElementById('set-banka').value=fmtShow(settings.bankaMaas);
+      // UI'yı güncelle (ücret inputları updateSettingsUI içinde aya göre doldurulur)
       document.getElementById('set-izin-toplam').value=gunShow(settings.izinToplam);
       refreshAll();
       renderFinans();
@@ -2363,9 +2414,9 @@ function openDayDetailRecord(r,gun){
   const neg=r.mesaiMin<0, zero=r.mesaiMin===0;
   const mesaiStr=r.pending?'Çıkış bekleniyor':(zero?'—':m2s(r.mesaiMin,true));
   const mesaiColor=r.pending?'var(--gold)':(neg?'var(--red)':zero?'var(--txt3)':'var(--green)');
-  const u=parseFloat(settings.saatlikUcret)||0;
+  const u=payNum(currentKey,'saatlikUcret');
   const ucret=!r.pending&&u>0&&!zero?fmoney((r.mesaiMin/60)*u):null;
-  const yol=parseFloat(settings.yolParasi)||0;
+  const yol=payNum(currentKey,'yolParasi');
   const typeBadge=r.isCmt?`<span style="font-size:11px;font-weight:700;color:var(--blue);background:rgba(74,158,255,.12);border:1px solid rgba(74,158,255,.25);border-radius:6px;padding:2px 8px">CMT</span>`:r.isPaz?`<span style="font-size:11px;font-weight:700;color:var(--red);background:rgba(255,79,79,.1);border:1px solid rgba(255,79,79,.2);border-radius:6px;padding:2px 8px">PAZ</span>`:'';
   const breakdownHtml=r.pending?`<div style="background:var(--s2);border-radius:12px;padding:12px 14px;margin-bottom:12px;text-align:center;font-size:12px;color:var(--txt2)">⏳ Çıkış saati girilince mesai hesaplanacak. Düzenle'ye dokunup çıkış saatini ekleyebilirsiniz.</div>`:(()=>{
     const breakdown=mesaiBreakdownRows(r);
@@ -2496,6 +2547,7 @@ function showToast(msg){
   // Ayarlar
   const s={baslangic:'08:00',bitis:'18:30',saatlikUcret:'150',yolParasi:'100',toplamMaas:'25000',bankaMaas:'22500'};
   localStorage.setItem('mesai_settings',JSON.stringify(s));
+  payHist={'0000-00':pickPay(s)}; savePayHist();
   // Bu ay (dinamik)
   const thisKey=TODAY_KEY;
   // Bir önceki ay (dinamik)
@@ -2568,10 +2620,6 @@ function showToast(msg){
 })();
 
 // ── INIT ───────────────────────────────────────────────
-document.getElementById('set-ucret').value=fmtShow(settings.saatlikUcret);
-document.getElementById('set-yol').value=fmtShow(settings.yolParasi);
-document.getElementById('set-maas').value=fmtShow(settings.toplamMaas);
-document.getElementById('set-banka').value=fmtShow(settings.bankaMaas);
 document.getElementById('set-izin-toplam').value=gunShow(settings.izinToplam);
 initTheme();
 refreshAll();
