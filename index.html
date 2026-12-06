@@ -813,7 +813,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-06.4';
+const APP_VERSION='2026-12-06.5';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -2452,6 +2452,13 @@ function importData(e){
   reader.onload=ev=>{
     try{
       const data=JSON.parse(ev.target.result);
+      if(!data||typeof data!=='object'||!Object.keys(data).some(k=>k.startsWith('mesai_'))){showToast('⚠️ Geçerli veri bulunamadı');return;}
+      // Hiç dokunulmamış örnek verileri temizle (yedekteki gerçek verilere karışmasın)
+      let demo={};
+      try{demo=JSON.parse(localStorage.getItem('mesai_demo_keys')||'{}')||{};}catch(err){demo={};}
+      Object.entries(demo).forEach(([k,v])=>{if(localStorage.getItem(k)===v) localStorage.removeItem(k);});
+      localStorage.removeItem('mesai_demo_keys');
+      delete data['mesai_demo_keys'];
       // Sadece mesai_ ile başlayan key'leri yaz
       let count=0;
       Object.entries(data).forEach(([k,v])=>{
@@ -2713,6 +2720,10 @@ function showToast(msg){
   localStorage.setItem('mesai_finans_'+thisKey,JSON.stringify(finMay));
   localStorage.setItem('mesai_current',thisKey);
   localStorage.setItem('mesai_demo_seeded','1');
+  // Örnek verinin anahtarlarını ve değerlerini sakla: içe aktarmada (değiştirilmemişse) temizlenir
+  const demo={};
+  ['mesai_'+thisKey,'mesai_'+aprKey,'mesai_finans_'+aprKey,'mesai_finans_'+thisKey].forEach(k=>demo[k]=localStorage.getItem(k));
+  localStorage.setItem('mesai_demo_keys',JSON.stringify(demo));
 })();
 
 // ── GÜNCELLEME KONTROLÜ ────────────────────────────────
