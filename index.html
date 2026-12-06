@@ -470,9 +470,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
       <div style="display:flex;gap:8px;margin-bottom:8px">
         <input class="note-input" id="ek-saat" type="text" inputmode="numeric" placeholder="Saat" style="flex:1;min-width:0;text-align:center;padding:10px" oninput="this.value=this.value.replace(/[^\d]/g,'')">
         <input class="note-input" id="ek-dk" type="text" inputmode="numeric" placeholder="Dk" style="flex:1;min-width:0;text-align:center;padding:10px" oninput="this.value=this.value.replace(/[^\d]/g,'')">
-        <button type="button" onclick="addEk()" style="flex:1;border:none;border-radius:12px;background:var(--gold);color:#000;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif">+ Ekle</button>
+        <button type="button" id="ek-add-btn" onclick="addEk()" style="flex:1;border:none;border-radius:12px;background:var(--gold);color:#000;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif">+ Ekle</button>
       </div>
       <input class="note-input" id="ek-not" type="text" placeholder="Not (opsiyonel)" style="padding:10px">
+      <button type="button" id="ek-cancel-btn" onclick="resetEkForm()" style="display:none;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--border2);background:var(--s2);color:var(--txt2);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer">Vazgeç</button>
       <div id="ek-list"></div>
     </div>
   </div>
@@ -823,7 +824,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-07.5';
+const APP_VERSION='2026-12-07.6';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1607,11 +1608,44 @@ function addEk(){
   const dk=h*60+m;
   if(dk<=0){showToast('⚠️ Süre girin');return;}
   const a=getEk(currentKey);
-  a.push({id:Date.now(),gun,dk,not:ni.value.trim()});
+  const duzenleme=ekEditId!==null&&a.some(x=>x.id===ekEditId);
+  if(duzenleme){
+    const i=a.findIndex(x=>x.id===ekEditId);
+    a[i]={...a[i],gun,dk,not:ni.value.trim()};
+  } else {
+    a.push({id:Date.now(),gun,dk,not:ni.value.trim()});
+  }
   saveEk(currentKey,a);
-  si.value='';di.value='';ni.value='';
+  resetEkForm();
   refreshAll();
-  showToast(`✓ ${dayMonthLabel(gun,currentKey)}: ${m2s(dk,true)} eklendi`);
+  showToast(`✓ ${dayMonthLabel(gun,currentKey)}: ${m2s(dk,true)} ${duzenleme?'güncellendi':'eklendi'}`);
+}
+// ── Ek süre düzenleme: formu kaydın değerleriyle doldur, "Ekle" → "Kaydet"
+let ekEditId=null;
+function editEk(id){
+  const e=getEk(currentKey).find(x=>x.id===id);
+  if(!e) return;
+  ekEditId=id;
+  toggleEk(true);
+  fillEkGun();
+  document.getElementById('ek-gun').value=e.gun?String(e.gun):'';
+  const dk=parseInt(e.dk,10)||0;
+  document.getElementById('ek-saat').value=Math.floor(dk/60)||'';
+  document.getElementById('ek-dk').value=dk%60||'';
+  document.getElementById('ek-not').value=e.not||'';
+  const b=document.getElementById('ek-add-btn');if(b) b.textContent='✓ Kaydet';
+  const c=document.getElementById('ek-cancel-btn');if(c) c.style.display='block';
+  renderEkList();
+  document.getElementById('ek-card').scrollIntoView({block:'start',behavior:'smooth'});
+}
+function resetEkForm(){
+  ekEditId=null;
+  ['ek-saat','ek-dk','ek-not'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const g=document.getElementById('ek-gun');
+  if(g) g.value=currentKey===getTodayKey()?String(now().getDate()):'';
+  const b=document.getElementById('ek-add-btn');if(b) b.textContent='+ Ekle';
+  const c=document.getElementById('ek-cancel-btn');if(c) c.style.display='none';
+  renderEkList();
 }
 // Ek süre gün listesi: ayın günleri; bu aydaysa bugün seçili gelir, seçim korunur
 function fillEkGun(){
@@ -1639,6 +1673,7 @@ function deleteEk(id){
   if(!e) return;
   showConfirm('Ek Süreyi Sil',`${e.gun?dayMonthLabel(e.gun,currentKey)+' · ':''}${m2s(e.dk,true)}${e.not?' ('+e.not+')':''} silinecek.`,()=>{
     saveEk(currentKey,getEk(currentKey).filter(x=>x.id!==id));
+    if(ekEditId===id) resetEkForm();
     refreshAll();showToast('Ek süre silindi');
   });
 }
@@ -1654,18 +1689,21 @@ function renderEkList(){
   if(!el) return;
   fillEkGun();
   const a=ekSirali(getEk(currentKey));
+  // Düzenlenen kayıt bu ayda yoksa (ay değişti/silindi) formu sıfırla
+  if(ekEditId!==null&&!a.some(x=>x.id===ekEditId)){resetEkForm();return;}
   const badge=document.getElementById('ek-total-badge');
   if(badge){const t=ekToplam(currentKey);badge.textContent=t?m2s(t,true):'';}
   if(!a.length){el.innerHTML='';return;}
   const u=payNum(currentKey,'saatlikUcret');
   const tot=a.reduce((s,e)=>s+(parseInt(e.dk,10)||0),0);
   el.innerHTML=`<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:8px">`+
-    a.map(e=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
-      <div style="min-width:0;flex:1">
+    a.map(e=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 6px;margin:0 -6px;border-bottom:1px solid var(--border);border-radius:8px;${e.id===ekEditId?'background:rgba(232,160,32,.12);outline:1px solid rgba(232,160,32,.4)':''}">
+      <div style="min-width:0;flex:1;cursor:pointer" onclick="editEk(${e.id})">
         <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:var(--green)">${m2s(e.dk,true)}${u>0?` <span style="font-size:11px;color:var(--txt2);font-weight:400">${fmoney((e.dk/60)*u)}</span>`:''}</div>
         <div style="font-size:11px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ekLabel(e)}</div>
       </div>
-      <button onclick="deleteEk(${e.id})" style="background:none;border:1px solid var(--border2);border-radius:8px;color:var(--red);font-size:12px;padding:5px 9px;cursor:pointer">✕</button>
+      <button onclick="editEk(${e.id})" aria-label="Düzenle" style="background:none;border:1px solid var(--border2);border-radius:8px;color:var(--txt2);font-size:13px;padding:4px 8px;cursor:pointer;line-height:1">✎</button>
+      <button onclick="deleteEk(${e.id})" aria-label="Sil" style="background:none;border:1px solid var(--border2);border-radius:8px;color:var(--red);font-size:12px;padding:5px 9px;cursor:pointer">✕</button>
     </div>`).join('')+
     `<div style="display:flex;justify-content:space-between;padding-top:8px;font-size:12px;color:var(--txt2)"><span>Bu ay toplam ek süre</span><span style="font-family:'DM Mono',monospace;font-weight:700;color:var(--green)">${m2s(tot,true)}</span></div></div>`;
 }
@@ -2716,7 +2754,7 @@ function renderListItems(){
     ekHtml=`<div class="week-hdr">
       <div class="week-hdr-lbl">🏠 Evden çalışma / ek süre</div>
       <div class="week-hdr-val" style="color:var(--green)">${m2s(et,true)}</div>
-    </div>`+eks.map(e=>`<div class="day-sum" onclick="switchTab('kayit');toggleEk(true);document.getElementById('ek-card').scrollIntoView({block:'center'})" style="cursor:pointer;background:var(--s1);padding:12px 14px">
+    </div>`+eks.map(e=>`<div class="day-sum" onclick="switchTab('kayit');editEk(${e.id})" style="cursor:pointer;background:var(--s1);padding:12px 14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div style="min-width:0;font-size:13px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ekLabel(e)}</div>
         <div style="text-align:right;flex-shrink:0">
