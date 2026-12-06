@@ -332,6 +332,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   text-align:center;cursor:pointer;transition:border-color .2s;letter-spacing:.5px}
 .picker-btn:active,.picker-btn.focus{border-color:var(--gold)}
 .picker-btn.placeholder{color:var(--txt3);font-size:14px;letter-spacing:0}
+select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;display:block}
 
 .dd-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .dd-stat{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
@@ -419,7 +420,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
     <!-- GÜN -->
     <div style="margin-bottom:12px">
       <div class="plabel">Gün</div>
-      <button class="picker-btn placeholder" id="btn-gun" onclick="openPicker('gun')">Gün seçin</button>
+      <select class="picker-btn sel-gun placeholder" id="btn-gun" onchange="onGunSelect(this.value)"></select>
     </div>
 
     <!-- GİRİŞ -->
@@ -824,7 +825,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-07.6';
+const APP_VERSION='2026-12-07.7';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1182,6 +1183,22 @@ function overlayClick(e){
   if(e.target===document.getElementById('picker-overlay')) closePicker();
 }
 
+// Ana formdaki gün listesi (telefonun kendi seçicisi): ayın günleri, ay değişince yeniden kurulur
+function fillGunSelect(gb){
+  if(gb.dataset.key===currentKey&&gb.options.length) return;
+  const[y,mo]=currentKey.split('-').map(Number);
+  const n=new Date(y,mo,0).getDate();
+  let html='<option value="">Gün seçin</option>';
+  for(let d=1;d<=n;d++) html+=`<option value="${d}">${dayMonthLabel(d,currentKey)}</option>`;
+  gb.innerHTML=html;
+  gb.dataset.key=currentKey;
+}
+function onGunSelect(v){
+  selGun=v?parseInt(v):null;
+  const cmtChk=document.getElementById('chk-cmt');
+  if(cmtChk&&selGun) cmtChk.checked=isSaturdayDay(selGun,currentKey);
+  updatePickerButtons();
+}
 function updatePickerButtons(){
   const gb=document.getElementById('btn-gun');
   const gi=document.getElementById('btn-giris');
@@ -1191,10 +1208,11 @@ function updatePickerButtons(){
       const dow=getDayOfWeek(selGun,currentKey);
       const isSun=dow===0;
       const isSat=dow===6;
-      gb.textContent=dayMonthLabel(selGun,currentKey);
+      fillGunSelect(gb);
+      gb.value=String(selGun);
       gb.classList.remove('placeholder');
       gb.style.color=isSun?'var(--red)':isSat?'var(--blue)':'';
-    }else{gb.textContent='Gün seçin';gb.classList.add('placeholder');gb.style.color='';}
+    }else{fillGunSelect(gb);gb.value='';gb.classList.add('placeholder');gb.style.color='';}
   }
   if(gi){if(selGiris){gi.textContent=selGiris;gi.classList.remove('placeholder')}else{gi.textContent='Saat seçin';gi.classList.add('placeholder')}}
   if(gc){if(selCikis){gc.textContent=selCikis;gc.classList.remove('placeholder')}else{gc.textContent='Saat seçin';gc.classList.add('placeholder')}}
