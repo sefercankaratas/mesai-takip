@@ -332,10 +332,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   text-align:center;cursor:pointer;transition:border-color .2s;letter-spacing:.5px}
 .picker-btn:active,.picker-btn.focus{border-color:var(--gold)}
 .picker-btn.placeholder{color:var(--txt3);font-size:14px;letter-spacing:0}
-select.sel-gun{-webkit-appearance:none;appearance:none;text-align-last:center;display:block}
-.time-wrap{position:relative}
-input.time-inp{-webkit-appearance:none;appearance:none;display:block;height:48px;text-align:center;min-width:0}
-input.time-inp::-webkit-date-and-time-value{text-align:center}
+/* Gün ve saat alanları: iOS'un kendi kutu stillerini sıfırla, hepsi aynı boy ve ortalı olsun */
+select.sel-gun,input.time-inp{-webkit-appearance:none;appearance:none;display:block;
+  width:100%;min-width:0;max-width:100%;height:48px;padding:0 14px;line-height:46px;margin:0}
+select.sel-gun{text-align:center;text-align-last:center}
+.time-wrap{position:relative;width:100%}
+input.time-inp{text-align:center;-webkit-min-logical-width:calc(100% - 28px)}
+input.time-inp::-webkit-date-and-time-value{text-align:center;margin:0;width:100%;line-height:46px}
+input.time-inp::-webkit-datetime-edit{padding:0;display:inline-flex;justify-content:center}
+input.time-inp::-webkit-calendar-picker-indicator{display:none}
 .time-ph{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
   pointer-events:none;color:var(--txt3);font-size:14px;font-family:'DM Mono',monospace}
 .time-wrap.empty .time-ph{display:flex}
@@ -832,7 +837,7 @@ input.time-inp::-webkit-date-and-time-value{text-align:center}
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-07.8';
+const APP_VERSION='2026-12-07.9';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
