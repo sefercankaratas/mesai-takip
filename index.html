@@ -332,19 +332,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   text-align:center;cursor:pointer;transition:border-color .2s;letter-spacing:.5px}
 .picker-btn:active,.picker-btn.focus{border-color:var(--gold)}
 .picker-btn.placeholder{color:var(--txt3);font-size:14px;letter-spacing:0}
-/* Gün ve saat alanları: iOS'un kendi kutu stillerini sıfırla, hepsi aynı boy ve ortalı olsun */
-select.sel-gun,input.time-inp{-webkit-appearance:none;appearance:none;display:block;
-  width:100%;min-width:0;max-width:100%;height:48px;padding:0 14px;line-height:46px;margin:0}
-select.sel-gun{text-align:center;text-align-last:center}
+/* Gün ve saat alanları hepsi aynı boy ve ortalı */
+select.sel-gun{-webkit-appearance:none;appearance:none;display:block;
+  width:100%;height:48px;padding:0 14px;line-height:46px;margin:0;text-align:center;text-align-last:center}
+/* Saat: görünen kutu bizim (time-face); iPhone'un saat kutusu görünmez olarak üstünde durur,
+   dokununca telefonun saat seçicisi açılır. iOS'un kendi çizimi düzeni bozmasın diye. */
 .time-wrap{position:relative;width:100%}
-input.time-inp{text-align:center;-webkit-min-logical-width:calc(100% - 28px)}
-input.time-inp::-webkit-date-and-time-value{text-align:center;margin:0;width:100%;line-height:46px}
-input.time-inp::-webkit-datetime-edit{padding:0;display:inline-flex;justify-content:center}
-input.time-inp::-webkit-calendar-picker-indicator{display:none}
-.time-ph{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
-  pointer-events:none;color:var(--txt3);font-size:14px;font-family:'DM Mono',monospace}
-.time-wrap.empty .time-ph{display:flex}
-.time-wrap.empty input.time-inp{color:transparent}
+.time-face{display:flex;align-items:center;justify-content:center;height:48px;padding:0 14px}
+input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;
+  opacity:0;-webkit-appearance:none;appearance:none;cursor:pointer;z-index:1}
+.time-wrap:focus-within .time-face{border-color:var(--gold)}
 
 .dd-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .dd-stat{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
@@ -438,13 +435,13 @@ input.time-inp::-webkit-calendar-picker-indicator{display:none}
     <!-- GİRİŞ -->
     <div style="margin-bottom:12px">
       <div class="plabel">Giriş Saati</div>
-      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-giris" onfocus="timeFocus('giris')" onchange="timeChange('giris',this.value)"><span class="time-ph">Saat seçin</span></div>
+      <div class="time-wrap"><div class="picker-btn time-face placeholder">Saat seçin</div><input type="time" class="time-inp" id="btn-giris" onfocus="timeFocus('giris')" onchange="timeChange('giris',this.value)"></div>
     </div>
 
     <!-- ÇIKIŞ -->
     <div style="margin-bottom:12px">
       <div class="plabel">Çıkış Saati</div>
-      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-cikis" onfocus="timeFocus('cikis')" onchange="timeChange('cikis',this.value)"><span class="time-ph">Saat seçin</span></div>
+      <div class="time-wrap"><div class="picker-btn time-face placeholder">Saat seçin</div><input type="time" class="time-inp" id="btn-cikis" onfocus="timeFocus('cikis')" onchange="timeChange('cikis',this.value)"></div>
     </div>
 
     <!-- CUMARTESİ -->
@@ -651,11 +648,11 @@ input.time-inp::-webkit-calendar-picker-indicator{display:none}
     <div class="set-hint" id="saat-scope-hint" style="margin:-4px 0 10px"></div>
     <div class="set-row">
       <div class="set-label">İş Başlangıç Saati</div>
-      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-set-baslangic" onblur="timeChange('set-baslangic',this.value)"><span class="time-ph">—</span></div>
+      <div class="time-wrap"><div class="picker-btn time-face placeholder">Saat seçin</div><input type="time" class="time-inp" id="btn-set-baslangic" onblur="timeChange('set-baslangic',this.value)"></div>
     </div>
     <div class="set-row">
       <div class="set-label">Normal Mesai Bitiş Saati</div>
-      <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-set-bitis" onblur="timeChange('set-bitis',this.value)"><span class="time-ph">—</span></div>
+      <div class="time-wrap"><div class="picker-btn time-face placeholder">Saat seçin</div><input type="time" class="time-inp" id="btn-set-bitis" onblur="timeChange('set-bitis',this.value)"></div>
     </div>
     <div class="set-hint" id="sure-hint"></div>
   </div>
@@ -792,11 +789,11 @@ input.time-inp::-webkit-calendar-picker-indicator{display:none}
     <div class="edit-sheet-body">
       <div class="edit-field">
         <div class="edit-label">Giriş Saati</div>
-        <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-edit-giris" onfocus="timeFocus('edit-giris')" onchange="timeChange('edit-giris',this.value)"><span class="time-ph">Saat seçin</span></div>
+        <div class="time-wrap"><div class="picker-btn time-face placeholder">Saat seçin</div><input type="time" class="time-inp" id="btn-edit-giris" onfocus="timeFocus('edit-giris')" onchange="timeChange('edit-giris',this.value)"></div>
       </div>
       <div class="edit-field">
         <div class="edit-label">Çıkış Saati</div>
-        <div class="time-wrap"><input type="time" class="picker-btn time-inp" id="btn-edit-cikis" onfocus="timeFocus('edit-cikis')" onchange="timeChange('edit-cikis',this.value)"><span class="time-ph">Saat seçin</span></div>
+        <div class="time-wrap"><div class="picker-btn time-face placeholder">Saat seçin</div><input type="time" class="time-inp" id="btn-edit-cikis" onfocus="timeFocus('edit-cikis')" onchange="timeChange('edit-cikis',this.value)"></div>
       </div>
       <div class="edit-field">
         <div class="edit-label">Not</div>
@@ -837,7 +834,7 @@ input.time-inp::-webkit-calendar-picker-indicator{display:none}
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-07.9';
+const APP_VERSION='2026-12-08.1';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1232,8 +1229,9 @@ function updatePickerButtons(){
 // Saat alanları telefonun kendi saat seçicisini kullanır (input type=time)
 function setTimeInp(el,v){
   if(!el) return;
-  if(document.activeElement!==el||el.value!==(v||'')) el.value=v||'';
-  el.parentElement.classList.toggle('empty',!v);
+  if(el.value!==(v||'')) el.value=v||'';
+  const face=el.previousElementSibling;
+  if(face){face.textContent=v||'Saat seçin';face.classList.toggle('placeholder',!v);}
 }
 function timeVal(t){
   return t==='giris'?selGiris:t==='cikis'?selCikis:t==='edit-giris'?editState.giris:t==='edit-cikis'?editState.cikis:null;
