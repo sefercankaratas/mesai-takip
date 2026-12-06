@@ -484,7 +484,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
       </div>
       <div class="sum-rows">
         <div class="sum-row"><span>Yol parası · <span id="s-yol-gun">0 gün</span></span><b id="s-yol-ucret" style="color:var(--blue)">₺—</b></div>
-        <div class="sum-row" id="row-gec" style="display:none"><span>Geç kalınan</span><b id="s-gec" style="color:var(--red)">0dk</b></div>
+        <div class="sum-row" id="row-gec"><span>Geç kalınan<span id="s-gec-gun"></span></span><b id="s-gec" style="color:var(--red)">0dk</b></div>
         <div class="sum-row" id="row-brut" style="display:none"><span>Gecikme düşülmeden mesai</span><b id="s-toplam-mesai">0dk</b></div>
       </div>
     </div>
@@ -821,7 +821,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-06.7';
+const APP_VERSION='2026-12-07.1';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1706,9 +1706,12 @@ function updateStats(){
     sn.className='sval'+(totalM>0?' green':totalM<0?' red':'');
   }
   const sg2=document.getElementById('s-gec');
-  if(sg2) sg2.textContent=gecToplam===0?'0dk':m2s(gecToplam);
-  // Geç kalma yoksa bu iki satır aynı bilgiyi tekrarlar: gizle
-  ['row-gec','row-brut'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=gecToplam>0?'flex':'none';});
+  if(sg2){sg2.textContent=gecToplam===0?'0dk':m2s(gecToplam);sg2.style.color=gecToplam>0?'var(--red)':'var(--txt3)';}
+  const gecGun=recs.filter(r=>!r.pending&&r.gecMin>0).length;
+  const sgg=document.getElementById('s-gec-gun');
+  if(sgg) sgg.textContent=gecGun?` · ${gecGun} gün`:'';
+  // Geç kalma yoksa "gecikme düşülmeden" satırı net mesaiyle aynıdır: gizle
+  const rb=document.getElementById('row-brut');if(rb)rb.style.display=gecToplam>0?'flex':'none';
   const su2e=document.getElementById('s-ucret2');
   if(su2e){su2e.textContent=ucret;su2e.className='sval'+(u>0&&totalM<0?' red':totalM>0?' green':'');}
   const sg=document.getElementById('s-yol-gun');if(sg)sg.textContent=yolGun+' gün';
@@ -1822,7 +1825,7 @@ function makeDayCard(r,showEdit){
         <div class="ds-top" style="gap:8px">
           <div style="min-width:0">
             <div class="ds-day" style="font-size:16px;line-height:1.3;white-space:nowrap;${isSundayDay(r.gun,currentKey)?'color:var(--red)':r.isCmt?'color:var(--blue)':''}">${dayMonthLabel(r.gun,currentKey)}${r.isPaz?` <span style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">PAZ</span>`:''}</div>
-            <div class="ds-times">${r.giris} → ${cikisStr}</div>
+            <div class="ds-times">${r.giris} → ${cikisStr}${!r.pending&&r.gecMin>0?` <span style="font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;color:var(--red);background:rgba(255,79,79,.1);border:1px solid rgba(255,79,79,.25);border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap">⏰ ${m2s(r.gecMin)} geç</span>`:''}</div>
           </div>
           <div class="ds-right" style="display:flex;align-items:flex-start;gap:8px;flex-shrink:0">
             <div>
@@ -1895,15 +1898,7 @@ function renderKayitDayList(){
   if(!el)return;
   const recs=getRecs(currentKey);
   if(recs.length===0){el.innerHTML='';return;}
-  // Sadece son 3 kayıt (en yeni üstte); tamamı Liste sekmesinde
-  const son=recs.slice(-3).reverse();
-  el.innerHTML=`<div style="margin-top:4px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px">
-      <span style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--txt3)">Son Kayıtlar</span>
-    </div>
-    ${son.map(r=>makeDayCard(r,false)).join('')}
-    ${recs.length>3?`<button type="button" onclick="switchTab('liste')" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--border2);background:var(--s1);color:var(--txt2);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;margin-top:2px">Tümünü gör (${recs.length} kayıt) →</button>`:''}
-  </div>`;
+  el.innerHTML='<div style="margin-top:4px">'+recs.map(r=>makeDayCard(r,false)).join('')+'</div>';
   initSwipe();
 }
 
