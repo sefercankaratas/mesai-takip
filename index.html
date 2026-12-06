@@ -447,22 +447,24 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   <button class="btn-save" id="btn-kaydet" onclick="addRecord()">KAYDET</button>
 
   <!-- EK SÜRE (evden çalışma vb.) -->
-  <div class="card" id="ek-card" style="margin-top:14px">
-    <div class="ctitle">Evden Çalışma / Ek Süre</div>
-    <div style="font-size:11px;color:var(--txt2);margin:-6px 0 12px;line-height:1.5">Güne bağlı değildir, doğrudan ayın mesai toplamına eklenir. Yol parası eklenmez.</div>
-    <div style="display:flex;gap:10px;margin-bottom:10px">
-      <div style="flex:1">
-        <div class="plabel">Saat</div>
-        <input class="note-input" id="ek-saat" type="text" inputmode="numeric" placeholder="8" style="text-align:center" oninput="this.value=this.value.replace(/[^\d]/g,'')">
+  <div class="card" id="ek-card" style="margin-top:12px;padding:0">
+    <button type="button" id="ek-toggle" onclick="toggleEk()" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:none;color:var(--txt);padding:12px 14px;cursor:pointer;font-family:'DM Sans',sans-serif">
+      <span style="font-size:13px;font-weight:600">🏠 Evden çalışma / ek süre</span>
+      <span style="display:flex;align-items:center;gap:8px">
+        <span id="ek-total-badge" style="font-family:'DM Mono',monospace;font-size:12px;font-weight:700;color:var(--green)"></span>
+        <span id="ek-chev" style="display:inline-block;color:var(--txt3);font-size:18px;line-height:1;transform:rotate(90deg);transition:transform .2s">›</span>
+      </span>
+    </button>
+    <div id="ek-body" style="display:none;padding:0 14px 12px">
+      <div style="font-size:11px;color:var(--txt2);margin-bottom:8px;line-height:1.4">Güne bağlı değil, ayın toplamına eklenir. Yol parası eklenmez.</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input class="note-input" id="ek-saat" type="text" inputmode="numeric" placeholder="Saat" style="flex:1;min-width:0;text-align:center;padding:10px" oninput="this.value=this.value.replace(/[^\d]/g,'')">
+        <input class="note-input" id="ek-dk" type="text" inputmode="numeric" placeholder="Dk" style="flex:1;min-width:0;text-align:center;padding:10px" oninput="this.value=this.value.replace(/[^\d]/g,'')">
+        <button type="button" onclick="addEk()" style="flex:1;border:none;border-radius:12px;background:var(--gold);color:#000;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif">+ Ekle</button>
       </div>
-      <div style="flex:1">
-        <div class="plabel">Dakika</div>
-        <input class="note-input" id="ek-dk" type="text" inputmode="numeric" placeholder="0" style="text-align:center" oninput="this.value=this.value.replace(/[^\d]/g,'')">
-      </div>
+      <input class="note-input" id="ek-not" type="text" placeholder="Not (opsiyonel)" style="padding:10px">
+      <div id="ek-list"></div>
     </div>
-    <input class="note-input" id="ek-not" type="text" placeholder="Not (opsiyonel) — ör. evden çalışma" style="margin-bottom:10px">
-    <button class="btn-save" onclick="addEk()" style="padding:12px">+ EKLE</button>
-    <div id="ek-list"></div>
   </div>
 
   <!-- ÖZET STATS -->
@@ -1559,10 +1561,19 @@ function deleteEk(id){
     refreshAll();showToast('Ek süre silindi');
   });
 }
+function toggleEk(force){
+  const b=document.getElementById('ek-body'),c=document.getElementById('ek-chev');
+  if(!b) return;
+  const open=typeof force==='boolean'?force:b.style.display==='none';
+  b.style.display=open?'block':'none';
+  if(c) c.style.transform=open?'rotate(-90deg)':'rotate(90deg)';
+}
 function renderEkList(){
   const el=document.getElementById('ek-list');
   if(!el) return;
   const a=getEk(currentKey);
+  const badge=document.getElementById('ek-total-badge');
+  if(badge){const t=ekToplam(currentKey);badge.textContent=t?m2s(t,true):'';}
   if(!a.length){el.innerHTML='';return;}
   const u=payNum(currentKey,'saatlikUcret');
   const tot=a.reduce((s,e)=>s+(parseInt(e.dk,10)||0),0);
