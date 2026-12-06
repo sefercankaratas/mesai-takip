@@ -625,6 +625,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <div class="sec" id="sec-ayar">
   <div class="card">
     <div class="ctitle">Çalışma Saatleri</div>
+    <div class="set-hint" id="saat-scope-hint" style="margin:-4px 0 10px"></div>
     <div class="set-row">
       <div class="set-label">İş Başlangıç Saati</div>
       <button class="picker-btn" id="btn-set-baslangic" onclick="openPicker('set-baslangic')">—</button>
@@ -685,7 +686,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   <div class="card">
     <div class="ctitle">Kayıt Bakımı</div>
     <div style="font-size:12px;color:var(--txt2);margin-bottom:14px;line-height:1.6">
-      Mesai hesaplama mantığı güncellendiğinde (mola pencereleri, geç kalma hesabı vb.) bu ay dahil <b>tüm geçmiş kayıtların</b> mesai ve geç kalma değerlerini güncel formülle yeniden hesaplar. Giriş/çıkış saatleriniz değişmez.
+      Mesai hesaplama mantığı güncellendiğinde (mola pencereleri, geç kalma hesabı vb.) bu ay dahil <b>tüm geçmiş kayıtların</b> mesai ve geç kalma değerlerini güncel formülle yeniden hesaplar. Her ay <b>o ayın kendi çalışma saatleriyle</b> hesaplanır. Giriş/çıkış saatleriniz değişmez.
     </div>
     <button type="button" onclick="recalcAllRecords()" style="width:100%;padding:12px 8px;border-radius:12px;border:1px solid var(--border2);background:var(--s2);color:var(--txt);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer">
       🔄 Geçmiş Kayıtları Yeniden Hesapla
@@ -813,7 +814,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-06.5';
+const APP_VERSION='2026-12-06.6';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -879,6 +880,37 @@ function nextMonthKey(key){
   const d=new Date(y,m,1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 }
+// ── ÇALIŞMA SAATİ GEÇMİŞİ ──────────────────────────────
+// Ücret geçmişiyle aynı mantık: {"YYYY-MM": {baslangic,bitis}}, "0000-00" = başlangıç.
+const SAAT_KEY='mesai_saat_gecmis';
+function pickSaat(src){return {baslangic:(src&&src.baslangic)||'08:00',bitis:(src&&src.bitis)||'18:30'};}
+function loadSaatHist(){
+  let h=null;
+  try{h=JSON.parse(localStorage.getItem(SAAT_KEY)||'null');}catch(e){h=null;}
+  if(!h||typeof h!=='object'||!Object.keys(h).length){
+    h={'0000-00':pickSaat(settings)};
+    localStorage.setItem(SAAT_KEY,JSON.stringify(h));
+  }
+  return h;
+}
+let saatHist=loadSaatHist();
+function saveSaatHist(){localStorage.setItem(SAAT_KEY,JSON.stringify(saatHist));}
+function saatFor(key){
+  let best=null;
+  Object.keys(saatHist).sort().forEach(k=>{if(k<=key)best=k;});
+  return pickSaat(best?saatHist[best]:null);
+}
+function setSaat(key,field,val){
+  if(key<getTodayKey()){
+    const nk=nextMonthKey(key);
+    if(!saatHist[nk]) saatHist[nk]=saatFor(nk);
+  }
+  const cur=saatFor(key);
+  cur[field]=val;
+  saatHist[key]=cur;
+  saveSaatHist();
+}
+
 function setPay(key,field,val){
   // Geçmiş ayda yapılan değişiklik sadece o ayı etkilesin: sonraki ayı eski değerle sabitle
   if(key<getTodayKey()){
@@ -973,7 +1005,8 @@ function openPicker(type){
     const nowBtn1=document.getElementById('picker-now-btn');
     if(nowBtn1) nowBtn1.style.display='none';
     title.textContent=type==='set-baslangic'?'İş Başlangıç Saati':'Mesai Bitiş Saati';
-    const src=type==='set-baslangic'?settings.baslangic:settings.bitis;
+    const sa=saatFor(currentKey);
+    const src=type==='set-baslangic'?sa.baslangic:sa.bitis;
     const[ch,cm]=src.split(':').map(Number);
     body.innerHTML=buildTimeCol('shcol',ch,'smcol',cm);
     initColScroll('shcol',HOURS,ch,()=>{});
@@ -1121,8 +1154,11 @@ function closePicker(){
       const h=Math.min(Math.round(hEl.scrollTop/56),23);
       const m=Math.min(Math.round(mEl.scrollTop/56),59);
       const val=pad(h)+':'+pad(m);
-      if(type==='set-baslangic') settings.baslangic=val;
-      else settings.bitis=val;
+      const field=type==='set-baslangic'?'baslangic':'bitis';
+      if(saatFor(currentKey)[field]!==val){
+        setSaat(currentKey,field,val);
+        showToast(currentKey<getTodayKey()?`✓ Sadece ${keyLabel(currentKey)} saatleri güncellendi`:`✓ ${keyLabel(currentKey)} ve sonrası güncellendi`);
+      }
       saveSettings();
     }
   }
@@ -1173,7 +1209,7 @@ function fmoney(n){
 }
 function isPast(k){return k<getTodayKey()}
 function isFuture(k){return k>getTodayKey()}
-function stdMin(){return t2m(settings.bitis)-t2m(settings.baslangic)} // normal çalışma süresi
+function stdMin(key){const s=saatFor(key||currentKey);return t2m(s.bitis)-t2m(s.baslangic)} // normal çalışma süresi
 
 // ── STORAGE ────────────────────────────────────────────
 function getRecs(k){
@@ -1253,10 +1289,15 @@ function saveSettings(){
 function updateSettingsUI(){
   const bb=document.getElementById('btn-set-baslangic');
   const bbt=document.getElementById('btn-set-bitis');
-  if(bb) bb.textContent=settings.baslangic;
-  if(bbt) bbt.textContent=settings.bitis;
+  const sa=saatFor(currentKey);
+  if(bb) bb.textContent=sa.baslangic;
+  if(bbt) bbt.textContent=sa.bitis;
   const sh=document.getElementById('sure-hint');
-  if(sh) sh.innerHTML=`Günlük standart: <b>${m2s(stdMin())}</b> — ${settings.baslangic}→${settings.bitis}`;
+  if(sh) sh.innerHTML=`Günlük standart: <b>${m2s(stdMin())}</b> — ${sa.baslangic}→${sa.bitis}`;
+  const ssh=document.getElementById('saat-scope-hint');
+  if(ssh) ssh.innerHTML=currentKey<getTodayKey()
+    ? `📅 <b>${keyLabel(currentKey)}</b> saatleri gösteriliyor. Değiştirirsen <b>sadece bu ay</b> etkilenir.`
+    : `📅 <b>${keyLabel(currentKey)}</b> saatleri gösteriliyor. Değiştirirsen bu ay ve sonraki aylar etkilenir. Var olan kayıtlar kendiliğinden değişmez.`;
   const sit=document.getElementById('set-izin-toplam');if(sit&&document.activeElement!==sit)sit.value=gunShow(settings.izinToplam);
   const pay=payFor(currentKey);
   const ph=document.getElementById('pay-scope-hint');
@@ -1300,7 +1341,8 @@ function molaKesisim(a1, a2, molalar){
   return toplam;
 }
 
-function calcRecord(giris, cikis, isCmt, isPaz){
+function calcRecord(giris, cikis, isCmt, isPaz, key){
+  const saat = saatFor(key||currentKey); // kaydın ait olduğu ayın çalışma saatleri
   const brutCalisma = t2m(cikis) - t2m(giris);
 
   if(isPaz){
@@ -1316,8 +1358,8 @@ function calcRecord(giris, cikis, isCmt, isPaz){
     return {mesaiMin, farkMin: mesaiMin, gecKatki: 0, gecMin: 0};
   }
 
-  const basMin = t2m(settings.baslangic);
-  const bitMin = t2m(settings.bitis);
+  const basMin = t2m(saat.baslangic);
+  const bitMin = t2m(saat.bitis);
   const gMin = t2m(giris);
   const cMin = t2m(cikis);
   // Standart günlük NET çalışma süresi: brüt vardiya (630dk) - günlük tüm
@@ -1386,7 +1428,8 @@ function mesaiBreakdownRows(r){
   // Standart günden fark: efektif giriş (vardiya başlangıcından önceki kısım
   // sayılmaz) ve efektif çıkış (bitişten sonraki 15dk tolerans + 19:00-19:10
   // son molası uygulanmış) arası net çalışma süresi − 540dk standart.
-  const basMin=t2m(settings.baslangic), bitMin=t2m(settings.bitis);
+  const saat=saatFor(currentKey);
+  const basMin=t2m(saat.baslangic), bitMin=t2m(saat.bitis);
   const gMin=t2m(r.giris), cMin=t2m(r.cikis);
   const effGiris=Math.max(gMin,basMin);
   const gecMin=Math.max(0,gMin-basMin);
@@ -1441,7 +1484,7 @@ function addRecord(){
   if(isCmt&&(t2m(selCikis)-t2m(selGiris))<=45){
     showToast('⚠️ Cumartesi en az 46 dakika girilmeli');return;
   }
-  const {mesaiMin,farkMin,gecKatki,gecMin}=calcRecord(selGiris,selCikis,isCmt,isPaz);
+  const {mesaiMin,farkMin,gecKatki,gecMin}=calcRecord(selGiris,selCikis,isCmt,isPaz,currentKey);
   recs.push({gun:selGun,giris:selGiris,cikis:selCikis,mesaiMin,farkMin,gecKatki,gecMin,isCmt,isPaz,not,ts:Date.now(),pending:false});
   saveRecs(currentKey,recs);
   selGun=null;selGiris=null;selCikis=null;
@@ -1488,7 +1531,7 @@ function saveEdit(){
   const r=recs[idx];
   const not=document.getElementById('inp-edit-not').value.trim();
   const isPaz=isSundayDay(r.gun,currentKey);
-  const {mesaiMin,farkMin,gecKatki,gecMin}=calcRecord(editState.giris,editState.cikis,isCmt,isPaz);
+  const {mesaiMin,farkMin,gecKatki,gecMin}=calcRecord(editState.giris,editState.cikis,isCmt,isPaz,currentKey);
   recs[idx]={...r,giris:editState.giris,cikis:editState.cikis,mesaiMin,farkMin,gecKatki,gecMin,isCmt,isPaz,not,pending:false};
   saveRecs(currentKey,recs);
   document.getElementById('edit-overlay').classList.remove('open');
@@ -1610,14 +1653,14 @@ function recalcAllRecords(){
   if(keys.length===0){showToast('⚠️ Kayıt bulunamadı');return;}
   showConfirm(
     'Kayıtları Yeniden Hesapla',
-    keys.length+' aydaki tüm kayıtların mesai değerleri güncel formülle yeniden hesaplanacak. Devam edilsin mi?',
+    keys.length+' aydaki tüm kayıtların mesai değerleri güncel formülle, her ay kendi çalışma saatleriyle yeniden hesaplanacak. Devam edilsin mi?',
     ()=>{
       let updated=0;
       keys.forEach(k=>{
         const recs=getRecs(k);
         const newRecs=recs.map(r=>{
           if(r.pending) return r; // çıkış saati girilmemiş kayıt, hesaplanamaz
-          const {mesaiMin,farkMin,gecKatki,gecMin}=calcRecord(r.giris,r.cikis,!!r.isCmt,!!r.isPaz);
+          const {mesaiMin,farkMin,gecKatki,gecMin}=calcRecord(r.giris,r.cikis,!!r.isCmt,!!r.isPaz,k);
           updated++;
           return {...r,mesaiMin,farkMin,gecKatki,gecMin};
         });
@@ -2000,8 +2043,8 @@ function checkMissingDays(){
   // Pazar (0) atlıyoruz, Cumartesi (6) dahil
   const isSkip=d=>d.getDay()===0;
 
-  // Bugün mesai bitiş saatinden sonra mı? (settings.bitis, varsayılan 18:30)
-  const [bitH,bitM]=(settings.bitis||'18:30').split(':').map(Number);
+  // Bugün mesai bitiş saatinden sonra mı? (bu ayın bitiş saati, varsayılan 18:30)
+  const [bitH,bitM]=saatFor(getTodayKey()).bitis.split(':').map(Number);
   const bitisGeciMin=now().getHours()*60+now().getMinutes();
   const bitisMin=bitH*60+bitM;
   const afterBitis=bitisGeciMin>=bitisMin;
@@ -2481,6 +2524,8 @@ function importData(e){
       // Ücret geçmişi: yedekte yoksa (eski yedek) yedekteki ayarlardan başlat
       if(!(PAY_KEY in data)) localStorage.removeItem(PAY_KEY);
       payHist=loadPayHist();
+      if(!(SAAT_KEY in data)) localStorage.removeItem(SAAT_KEY);
+      saatHist=loadSaatHist();
       // currentKey'i güncelle
       const savedKey=localStorage.getItem('mesai_current');
       if(savedKey) currentKey=savedKey;
@@ -2651,6 +2696,7 @@ function showToast(msg){
   const s={baslangic:'08:00',bitis:'18:30',saatlikUcret:'150',yolParasi:'100',toplamMaas:'25000',bankaMaas:'22500'};
   localStorage.setItem('mesai_settings',JSON.stringify(s));
   payHist={'0000-00':pickPay(s)}; savePayHist();
+  saatHist={'0000-00':pickSaat(s)}; saveSaatHist();
   // Bu ay (dinamik)
   const thisKey=TODAY_KEY;
   // Bir önceki ay (dinamik)
