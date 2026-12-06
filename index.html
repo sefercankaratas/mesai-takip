@@ -62,9 +62,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   border-bottom:1px solid var(--border);
   padding:calc(18px + env(safe-area-inset-top)) 18px 0; position:sticky;top:0;z-index:200;
 }
-.hdr-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:14px}
+.hdr-top{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-bottom:14px}
+.hdr-top .mnav{justify-self:center}
 .hdr-right{display:flex;justify-content:flex-end}
-.logo{font-size:17px;font-weight:700;letter-spacing:.5px;
+.logo{font-size:15px;font-weight:700;letter-spacing:.3px;white-space:nowrap;
   background:linear-gradient(90deg,var(--gold),var(--ora));
   -webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .mnav{display:flex;align-items:center;gap:6px;
@@ -127,6 +128,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 
 /* ── STAT CARDS ── */
 .srow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.sum-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:12px}
+.sum-main{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.sum-main .sval{font-size:24px}
+.sum-rows{margin-top:10px;border-top:1px solid var(--border);padding-top:4px}
+.sum-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--txt2);padding:5px 0}
+.sum-row b{font-family:'DM Mono',monospace;font-weight:600;font-size:13px}
 .scard{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:14px;text-align:center}
 .slbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--txt2);margin-bottom:5px}
 .sval{font-family:'DM Mono',monospace;font-size:19px;font-weight:500;color:var(--gold)}
@@ -231,7 +238,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 .cal-day{height:34px;border-radius:6px;display:flex;flex-direction:column;
   align-items:center;justify-content:center;
   font-size:11px;font-weight:600;border:1px solid transparent;position:relative;cursor:default}
-.cal-day.empty{background:transparent}
+.cal-day.cal-blank{background:transparent}
 .cal-day.no-rec{background:var(--s2);color:var(--txt3)}
 .cal-day.has-rec{background:rgba(61,220,132,.15);border-color:rgba(61,220,132,.3);color:var(--green)}
 .cal-day.has-neg{background:rgba(255,79,79,.12);border-color:rgba(255,79,79,.25);color:var(--red)}
@@ -402,6 +409,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 
 <!-- ══ KAYIT ══ -->
 <div class="sec active" id="sec-kayit">
+  <div id="backup-month-bar"></div>
   <div id="pbar-kayit"></div>
 
   <div class="card" id="form-card">
@@ -469,17 +477,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 
   <!-- ÖZET STATS -->
   <div style="margin-top:14px">
-    <div class="srow">
-      <div class="scard"><div class="slbl">Toplam Mesai</div><div class="sval" id="s-toplam-mesai">0dk</div></div>
-      <div class="scard"><div class="slbl">Geç Kalınan Saat</div><div class="sval" id="s-gec" style="color:var(--red)">0dk</div></div>
-    </div>
-    <div class="srow">
-      <div class="scard"><div class="slbl">Yol Parası Günü</div><div class="sval" id="s-yol-gun" style="color:var(--blue)">0 gün</div></div>
-      <div class="scard"><div class="slbl">Toplam Yol Parası</div><div class="sval" id="s-yol-ucret" style="color:var(--blue)">₺—</div></div>
-    </div>
-    <div class="srow">
-      <div class="scard"><div class="slbl">Toplam Net Mesai</div><div class="sval" id="s-net-top">0dk</div></div>
-      <div class="scard"><div class="slbl">Toplam Net Mesai Ücreti</div><div class="sval" id="s-net-ucret-top">₺—</div></div>
+    <div class="sum-card">
+      <div class="sum-main">
+        <div><div class="slbl">Net Mesai</div><div class="sval" id="s-net-top">0dk</div></div>
+        <div style="text-align:right"><div class="slbl">Mesai Ücreti</div><div class="sval" id="s-net-ucret-top">₺—</div></div>
+      </div>
+      <div class="sum-rows">
+        <div class="sum-row"><span>Yol parası · <span id="s-yol-gun">0 gün</span></span><b id="s-yol-ucret" style="color:var(--blue)">₺—</b></div>
+        <div class="sum-row" id="row-gec" style="display:none"><span>Geç kalınan</span><b id="s-gec" style="color:var(--red)">0dk</b></div>
+        <div class="sum-row" id="row-brut" style="display:none"><span>Gecikme düşülmeden mesai</span><b id="s-toplam-mesai">0dk</b></div>
+      </div>
     </div>
     <div id="elden-card" style="display:none">
       <div style="background:linear-gradient(135deg,rgba(251,191,36,.12),rgba(251,191,36,.05));border:1px solid #fbbf24;border-radius:var(--r);padding:16px;margin-bottom:10px">
@@ -814,7 +821,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-06.6';
+const APP_VERSION='2026-12-06.7';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1700,6 +1707,8 @@ function updateStats(){
   }
   const sg2=document.getElementById('s-gec');
   if(sg2) sg2.textContent=gecToplam===0?'0dk':m2s(gecToplam);
+  // Geç kalma yoksa bu iki satır aynı bilgiyi tekrarlar: gizle
+  ['row-gec','row-brut'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=gecToplam>0?'flex':'none';});
   const su2e=document.getElementById('s-ucret2');
   if(su2e){su2e.textContent=ucret;su2e.className='sval'+(u>0&&totalM<0?' red':totalM>0?' green':'');}
   const sg=document.getElementById('s-yol-gun');if(sg)sg.textContent=yolGun+' gün';
@@ -1708,7 +1717,7 @@ function updateStats(){
   const stm=document.getElementById('s-toplam-mesai');
   if(stm){
     stm.textContent=toplamMesaiBrut===0?'0dk':m2s(toplamMesaiBrut,true);
-    stm.className='sval'+(toplamMesaiBrut>0?' blue':toplamMesaiBrut<0?' orange':'');
+    stm.style.color=toplamMesaiBrut>0?'var(--blue)':toplamMesaiBrut<0?'var(--ora)':'';
   }
   const snu=document.getElementById('s-net-ucret-top');
   if(snu){
@@ -1765,7 +1774,7 @@ function renderCalendar(){
   let html='<div class="cal-wrap">';
   html+='<div class="cal-grid">'+DOW.map((d,i)=>`<div class="cal-dow" style="${i===5?'color:var(--blue);opacity:.8':i===6?'color:var(--red);opacity:.7':''}">${d}</div>`).join('')+'</div>';
   html+='<div class="cal-grid">';
-  for(let i=0;i<firstDow;i++) html+=`<div class="cal-day empty"></div>`;
+  for(let i=0;i<firstDow;i++) html+=`<div class="cal-day cal-blank"></div>`;
   for(let d=1;d<=daysInMonth;d++){
     const dow=(firstDow+d-1)%7; // Mon=0, Sat=5, Sun=6
     const isSaturday=dow===5;
@@ -1810,17 +1819,17 @@ function makeDayCard(r,showEdit){
   return `<div class="day-sum" data-ts="${r.ts}">
     <div class="swipe-inner">
       <div class="swipe-content" onclick="openDayDetailByTs(${r.ts})" style="cursor:pointer">
-        <div class="ds-top">
-          <div>
-            <div class="ds-day" style="font-size:16px;line-height:1.3;${isSundayDay(r.gun,currentKey)?'color:var(--red)':r.isCmt?'color:var(--blue)':''}">${dayMonthLabel(r.gun,currentKey)}${r.isPaz?` <span style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">PAZ</span>`:''}</div>
+        <div class="ds-top" style="gap:8px">
+          <div style="min-width:0">
+            <div class="ds-day" style="font-size:16px;line-height:1.3;white-space:nowrap;${isSundayDay(r.gun,currentKey)?'color:var(--red)':r.isCmt?'color:var(--blue)':''}">${dayMonthLabel(r.gun,currentKey)}${r.isPaz?` <span style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">PAZ</span>`:''}</div>
             <div class="ds-times">${r.giris} → ${cikisStr}</div>
           </div>
-          <div class="ds-right" style="display:flex;align-items:flex-start;gap:4px">
+          <div class="ds-right" style="display:flex;align-items:flex-start;gap:8px;flex-shrink:0">
             <div>
-              <div class="ds-mesai ${mesaiCls}">Mesai: ${mesaiStr}</div>
+              <div class="ds-mesai ${mesaiCls}" style="white-space:nowrap">${mesaiStr}</div>
               ${ucretVal?`<div class="${ucretCls}" style="font-size:12px;margin-top:2px">${ucretVal}</div>`:''}
             </div>
-            ${showEdit?`<button class="btn-edit" onclick="event.stopPropagation();openEdit(${r.ts})">Düzenle</button>`:''}
+            ${showEdit?`<button class="btn-edit" aria-label="Düzenle" title="Düzenle" onclick="event.stopPropagation();openEdit(${r.ts})" style="padding:5px 8px;font-size:14px;line-height:1">✎</button>`:''}
           </div>
         </div>
         ${noteRow}
@@ -1886,7 +1895,15 @@ function renderKayitDayList(){
   if(!el)return;
   const recs=getRecs(currentKey);
   if(recs.length===0){el.innerHTML='';return;}
-  el.innerHTML='<div style="margin-top:4px">'+recs.map(r=>makeDayCard(r,false)).join('')+'</div>';
+  // Sadece son 3 kayıt (en yeni üstte); tamamı Liste sekmesinde
+  const son=recs.slice(-3).reverse();
+  el.innerHTML=`<div style="margin-top:4px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px">
+      <span style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--txt3)">Son Kayıtlar</span>
+    </div>
+    ${son.map(r=>makeDayCard(r,false)).join('')}
+    ${recs.length>3?`<button type="button" onclick="switchTab('liste')" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--border2);background:var(--s1);color:var(--txt2);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;margin-top:2px">Tümünü gör (${recs.length} kayıt) →</button>`:''}
+  </div>`;
   initSwipe();
 }
 
@@ -2105,6 +2122,7 @@ function dismissReminder(){
 
 // ── YEDEK HATIRLATICI ──────────────────────────────────
 function checkBackupReminder(){
+  checkMonthBackupBar();
   const el=document.getElementById('backup-reminder-bar');
   if(!el) return;
   const totalRecs=allKeys().reduce((s,k)=>s+getRecs(k).length,0);
@@ -2126,6 +2144,24 @@ function checkBackupReminder(){
 function markBackupDone(){
   localStorage.setItem('mesai_last_backup',String(Date.now()));
   checkBackupReminder();
+}
+// Ay değişince Giriş ekranında: bu ay henüz yedek alınmadıysa geçen ayı yedeklemeyi hatırlat
+function checkMonthBackupBar(){
+  const el=document.getElementById('backup-month-bar');
+  if(!el) return;
+  const tk=getTodayKey();
+  const totalRecs=allKeys().reduce((s,k)=>s+getRecs(k).length,0);
+  const last=parseInt(localStorage.getItem('mesai_last_backup')||'0',10);
+  const ayBasi=new Date(now().getFullYear(),now().getMonth(),1).getTime();
+  const hasPrev=getRecs(prevMonthKey(tk)).length>0;
+  if(totalRecs<5||!hasPrev||last>=ayBasi||localStorage.getItem('mesai_backup_dismiss')===tk){el.innerHTML='';return;}
+  el.innerHTML=`<div class="backup-bar">
+    <span>💾 Yeni ay başladı. <b>${keyLabel(prevMonthKey(tk))}</b> verilerini yedekle.</span>
+    <span style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+      <button class="backup-bar-btn" onclick="exportData();markBackupDone()">Yedekle</button>
+      <button onclick="localStorage.setItem('mesai_backup_dismiss','${tk}');checkMonthBackupBar()" aria-label="Kapat" style="background:none;border:none;color:var(--txt3);font-size:15px;cursor:pointer;padding:2px 4px">✕</button>
+    </span>
+  </div>`;
 }
 
 // ── REFRESH ────────────────────────────────────────────
@@ -2648,9 +2684,29 @@ function renderListItems(){
       return dl.includes(_filterQuery)||nl.includes(_filterQuery)||tl.includes(_filterQuery)||String(r.gun)===_filterQuery;
     });
   }
-  if(recs.length===0){
+  // Güne bağlı olmayan ek süreler (evden çalışma vb.) listenin sonunda
+  let eks=getEk(currentKey);
+  if(_filterQuery) eks=eks.filter(e=>(e.not||'').toLowerCase().includes(_filterQuery)||'evden ek süre'.includes(_filterQuery));
+  let ekHtml='';
+  if(eks.length){
+    const et=eks.reduce((s,e)=>s+(parseInt(e.dk,10)||0),0);
+    const u=payNum(currentKey,'saatlikUcret');
+    ekHtml=`<div class="week-hdr">
+      <div class="week-hdr-lbl">🏠 Evden çalışma / ek süre</div>
+      <div class="week-hdr-val" style="color:var(--green)">${m2s(et,true)}</div>
+    </div>`+eks.map(e=>`<div class="day-sum" onclick="switchTab('kayit');toggleEk(true);document.getElementById('ek-card').scrollIntoView({block:'center'})" style="cursor:pointer;background:var(--s1);padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div style="min-width:0;font-size:13px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.not?escapeHtml(e.not):'Ek süre'}</div>
+        <div style="text-align:right;flex-shrink:0">
+          <div class="ds-mesai plus">${m2s(e.dk,true)}</div>
+          ${u>0?`<div class="ds-ucret">${fmoney((e.dk/60)*u)}</div>`:''}
+        </div>
+      </div>
+    </div>`).join('');
+  }
+  if(recs.length===0&&!ekHtml){
     list.innerHTML=_filterQuery
-      ?`<div class="empty"><div class="empty-ico">🔍</div><div class="empty-txt">"${_filterQuery}" için sonuç yok.</div></div>`
+      ?`<div class="empty"><div class="empty-ico">🔍</div><div class="empty-txt">"${escapeHtml(_filterQuery)}" için sonuç yok.</div></div>`
       :'<div class="empty"><div class="empty-ico">📭</div><div class="empty-txt">Bu ayda henüz kayıt yok.</div></div>';
     return;
   }
@@ -2677,7 +2733,7 @@ function renderListItems(){
     </div>`;
     html+=g.recs.map(r=>makeDayCard(r,true)).join('');
   });
-  list.innerHTML=html;
+  list.innerHTML=html+ekHtml;
   initSwipe();
 }
 
