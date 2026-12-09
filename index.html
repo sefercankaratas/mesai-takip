@@ -39,8 +39,8 @@ body, .card, .scard, .hdr, .sec, .tab, .toggle-slider,
   transition: background-color .25s, border-color .25s, color .2s;
 }
 /* transition istisnalar - hızlı animasyonlar etkilenmesin */
-.picker-overlay, .edit-overlay, .toast { transition: none !important; }
-.picker-overlay.open, .edit-overlay.open { display: flex; }
+.edit-overlay, .toast { transition: none !important; }
+.edit-overlay.open { display: flex; }
 .tab { transition: color .2s, border-color .2s !important; }
 
 /* ── THEME TOGGLE ── */
@@ -295,36 +295,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
   background:var(--green);color:#000;font-size:13px;font-weight:700;
   padding:9px 18px;border-radius:30px;transition:transform .3s ease;z-index:999;white-space:nowrap}
 .toast.show{transform:translateX(-50%) translateY(0)}
-
-/* ── PICKER MODAL ── */
-.picker-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:700;display:none;align-items:flex-end}
-.picker-overlay.open{display:flex}
-.picker-sheet{width:100%;background:var(--picker-sheet-bg);border-radius:20px 20px 0 0;
-  border-top:1px solid var(--border2);padding-bottom:env(safe-area-inset-bottom,16px)}
-.picker-sheet-hdr{display:flex;justify-content:space-between;align-items:center;
-  padding:14px 18px 10px;border-bottom:1px solid var(--border)}
-.picker-sheet-title{font-size:14px;font-weight:700;color:var(--txt)}
-.picker-sheet-now{font-size:12px;font-weight:600;color:var(--txt2);background:var(--s2);
-  border:1px solid var(--border2);border-radius:8px;padding:5px 10px;cursor:pointer}
-.picker-sheet-done{font-size:14px;font-weight:700;color:var(--gold);
-  background:none;border:none;cursor:pointer;font-family:'DM Sans',sans-serif}
-.picker-sheet-body{display:flex;gap:0;padding:0 0 8px}
-.picker-col-wrap{flex:1;position:relative;height:224px;overflow:hidden}
-.picker-col-list{height:100%;overflow-y:scroll;scrollbar-width:none;padding:84px 0;
-  scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch}
-.picker-col-list::-webkit-scrollbar{display:none}
-.picker-col-item{height:56px;display:flex;align-items:center;justify-content:center;
-  font-family:'DM Mono',monospace;font-size:21px;color:var(--txt2);user-select:none;cursor:pointer;
-  scroll-snap-align:center;flex-shrink:0}
-.picker-col-item.active{color:var(--txt);font-weight:600}
-.picker-col-sep{width:18px;display:flex;align-items:center;justify-content:center;
-  font-size:26px;color:var(--txt2);font-weight:700;padding-top:0}
-.picker-col-mask-t,.picker-col-mask-b{position:absolute;left:0;right:0;height:84px;pointer-events:none;z-index:2}
-.picker-col-mask-t{top:0;background:linear-gradient(180deg,var(--picker-sheet-bg) 20%,transparent 100%)}
-.picker-col-mask-b{bottom:0;background:linear-gradient(0deg,var(--picker-sheet-bg) 20%,transparent 100%)}
-.picker-col-line{position:absolute;top:50%;left:8%;right:8%;height:56px;
-  transform:translateY(-50%);border-top:1px solid var(--border2);border-bottom:1px solid var(--border2);
-  background:rgba(232,160,32,.05);pointer-events:none;z-index:1}
 
 /* field button that opens picker */
 .picker-btn{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:12px;
@@ -815,33 +785,14 @@ input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding
   </div>
 </div>
 
-<!-- ══ PICKER MODAL ══ -->
-<div class="picker-overlay" id="picker-overlay" onclick="overlayClick(event)">
-  <div class="picker-sheet">
-    <div class="picker-sheet-hdr">
-      <span class="picker-sheet-title" id="picker-title">Seçin</span>
-      <div style="display:flex;align-items:center;gap:10px">
-        <button class="picker-sheet-now" id="picker-now-btn" onclick="pickerSetNow()" style="display:none">Şimdi</button>
-        <button class="picker-sheet-done" onclick="closePicker()">Tamam</button>
-      </div>
-    </div>
-    <div class="picker-sheet-body" id="picker-body">
-      <!-- injected -->
-    </div>
-  </div>
-</div>
-
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-08.1';
+const APP_VERSION='2026-12-09.1';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const GUN_ADLARI=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
-const DAYS=Array.from({length:31},(_,i)=>i+1);
-const HOURS=Array.from({length:24},(_,i)=>i);
-const MINS=Array.from({length:60},(_,i)=>i);
 
 function getDayOfWeek(gun,key){const[y,mo]=key.split('-').map(Number);return new Date(y,mo-1,gun).getDay();}
 function escapeHtml(s){
@@ -949,10 +900,6 @@ let selGun=null, selGiris=null, selCikis=null;
 // ── EDIT STATE — tanım önceden gerekli ──────────────────
 let editState={ts:null,giris:null,cikis:null};
 
-// ── PICKER ENGINE ──────────────────────────────────────
-let activePicker=null;
-
-
 // Bu ay için akıllı varsayılan gün: son kayıt + 1, yoksa bugün
 function defaultGunHesapla(){
   return now().getDate();
@@ -966,230 +913,6 @@ function syncGunToday(){
   const cmtChk=document.getElementById('chk-cmt');
   if(cmtChk) cmtChk.checked=(vdow===6);
   updatePickerButtons();
-}
-
-function openPicker(type){
-  activePicker=type;
-  const overlay=document.getElementById('picker-overlay');
-  const body=document.getElementById('picker-body');
-  const title=document.getElementById('picker-title');
-  overlay.classList.add('open');
-
-  if(type==='gun'){
-    title.textContent='Gün Seçin';
-    const nowBtn0=document.getElementById('picker-now-btn');
-    if(nowBtn0) nowBtn0.style.display='none';
-    const cur=selGun||defaultGunHesapla();
-    // Ayın kaç günü var?
-    const[ky,kmo]=currentKey.split('-').map(Number);
-    const daysInMonth=new Date(ky,kmo,0).getDate();
-    const validDays=DAYS.slice(0,daysInMonth);
-    body.innerHTML=buildGunCol(validDays,cur,currentKey,'gun-col');
-    initColScroll('gun-col',validDays,cur,v=>{
-      selGun=v;
-      // Cumartesi seçilince toggle'ı aç
-      const vdow=getDayOfWeek(v,currentKey);
-      document.getElementById('chk-cmt').checked=(vdow===6);
-    },64);
-  }
-  else if(type==='giris'||type==='cikis'||type==='edit-giris'||type==='edit-cikis'){
-    const isGiris=type==='giris'||type==='edit-giris';
-    title.textContent=isGiris?'Giriş Saati':'Çıkış Saati';
-    const nowH=new Date().getHours(), nowM=new Date().getMinutes();
-    let curH=isGiris?8:nowH, curM=isGiris?0:nowM;
-    if(type==='giris'&&selGiris){const[h,m]=selGiris.split(':').map(Number);curH=h;curM=m}
-    if(type==='cikis'&&selCikis){const[h,m]=selCikis.split(':').map(Number);curH=h;curM=m}
-    if(type==='edit-giris'&&editState.giris){const[h,m]=editState.giris.split(':').map(Number);curH=h;curM=m}
-    if(type==='edit-cikis'&&editState.cikis){const[h,m]=editState.cikis.split(':').map(Number);curH=h;curM=m}
-    const nowBtn=document.getElementById('picker-now-btn');
-    if(nowBtn) nowBtn.style.display='inline-block';
-    body.innerHTML=buildTimeCol('hcol',curH,'mcol',curM);
-    initColScroll('hcol',HOURS,curH,v=>{
-      if(type==='giris') selGiris=pad(v)+':'+(selGiris?.split(':')[1]||'00');
-      if(type==='cikis') selCikis=pad(v)+':'+(selCikis?.split(':')[1]||'00');
-      if(type==='edit-giris') editState.giris=pad(v)+':'+(editState.giris?.split(':')[1]||'00');
-      if(type==='edit-cikis') editState.cikis=pad(v)+':'+(editState.cikis?.split(':')[1]||'00');
-    });
-    initColScroll('mcol',MINS,curM,v=>{
-      if(type==='giris'){const h=selGiris?selGiris.split(':')[0]:pad(curH);selGiris=h+':'+pad(v)}
-      if(type==='cikis'){const h=selCikis?selCikis.split(':')[0]:pad(curH);selCikis=h+':'+pad(v)}
-      if(type==='edit-giris'){const h=editState.giris?editState.giris.split(':')[0]:pad(curH);editState.giris=h+':'+pad(v)}
-      if(type==='edit-cikis'){const h=editState.cikis?editState.cikis.split(':')[0]:pad(curH);editState.cikis=h+':'+pad(v)}
-    });
-    if(!selGiris&&type==='giris') selGiris=pad(curH)+':'+pad(curM);
-    if(!selCikis&&type==='cikis') selCikis=pad(curH)+':'+pad(curM);
-    if(!editState.giris&&type==='edit-giris') editState.giris=pad(curH)+':'+pad(curM);
-    if(!editState.cikis&&type==='edit-cikis') editState.cikis=pad(curH)+':'+pad(curM);
-  }
-  else if(type==='set-baslangic'||type==='set-bitis'){
-    const nowBtn1=document.getElementById('picker-now-btn');
-    if(nowBtn1) nowBtn1.style.display='none';
-    title.textContent=type==='set-baslangic'?'İş Başlangıç Saati':'Mesai Bitiş Saati';
-    const sa=saatFor(currentKey);
-    const src=type==='set-baslangic'?sa.baslangic:sa.bitis;
-    const[ch,cm]=src.split(':').map(Number);
-    body.innerHTML=buildTimeCol('shcol',ch,'smcol',cm);
-    initColScroll('shcol',HOURS,ch,()=>{});
-    initColScroll('smcol',MINS,cm,()=>{});
-  }
-}
-
-function buildGunCol(days,cur,key,id){
-  const rows=days.map(v=>{
-    const dow=getDayOfWeek(v,key);
-    const isSun=dow===0;
-    const isSat=dow===6;
-    const label=v+' '+MONTHS[parseInt(key.split('-')[1])-1]+' <span style="font-size:12px;opacity:.7">'+GUN_ADLARI[dow]+'</span>';
-    const color=isSun?'color:var(--red)':isSat?'color:var(--blue)':'';
-    const sel=v===cur?' active':'';
-    return `<div class="picker-col-item${sel}" data-val="${v}" style="${color};flex-direction:column;line-height:1.2;height:64px">${label}</div>`;
-  }).join('');
-  return `<div class="picker-col-wrap" style="flex:1">
-    <div class="picker-col-line" style="height:64px"></div>
-    <div class="picker-col-mask-t"></div>
-    <div class="picker-col-mask-b"></div>
-    <div class="picker-col-list" id="${id}" style="padding:80px 0;scroll-snap-type:y mandatory">${rows}</div>
-  </div>`;
-}
-function buildTimeCol(hid,ch,mid,cm){
-  const hrows=HOURS.map(v=>`<div class="picker-col-item${v===ch?' active':''}" data-val="${v}">${pad(v)}</div>`).join('');
-  const mrows=MINS.map(v=>`<div class="picker-col-item${v===cm?' active':''}" data-val="${v}">${pad(v)}</div>`).join('');
-  return `
-    <div class="picker-col-wrap" style="flex:1">
-      <div class="picker-col-line"></div><div class="picker-col-mask-t"></div><div class="picker-col-mask-b"></div>
-      <div class="picker-col-list" id="${hid}">${hrows}</div>
-    </div>
-    <div class="picker-col-sep">:</div>
-    <div class="picker-col-wrap" style="flex:1">
-      <div class="picker-col-line"></div><div class="picker-col-mask-t"></div><div class="picker-col-mask-b"></div>
-      <div class="picker-col-list" id="${mid}">${mrows}</div>
-    </div>`;
-}
-
-function initColScroll(id,items,initVal,onChange,itemHOverride){
-  const el=document.getElementById(id);
-  if(!el) return;
-  const itemH=itemHOverride||56;
-
-  // Başlangıç pozisyonu
-  const idx=Math.max(0,items.indexOf(initVal));
-  el.scrollTop=idx*itemH;
-  onChange(items[idx]);
-
-  function getActive(){
-    const idx2=Math.round(el.scrollTop/itemH);
-    return Math.max(0,Math.min(idx2,items.length-1));
-  }
-  function updateActive(){
-    const i=getActive();
-    onChange(items[i]);
-    el.querySelectorAll('.picker-col-item').forEach((it,j)=>{
-      it.classList.toggle('active',j===i);
-    });
-  }
-
-  // scroll-snap bitince active'i güncelle
-  let scrollTimer=null;
-  el.addEventListener('scroll',()=>{
-    clearTimeout(scrollTimer);
-    scrollTimer=setTimeout(updateActive,80);
-  },{passive:true});
-
-  // iOS momentum scroll bittikten sonra snap + güncelle
-  el.addEventListener('touchend',()=>{
-    // scroll-snap zaten hizalar, biz sadece active'i güncelliyoruz
-    setTimeout(updateActive,200);
-  },{passive:true});
-
-  // Tıklama ile de seçim
-  el.addEventListener('click',e=>{
-    const item=e.target.closest('.picker-col-item');
-    if(!item)return;
-    const val=parseInt(item.dataset.val);
-    const i=items.indexOf(val);
-    if(i<0)return;
-    el.scrollTo({top:i*itemH,behavior:'smooth'});
-    setTimeout(updateActive,300);
-  });
-}
-
-// Açık olan saat picker'ını anlık telefon saatine kaydırır
-function pickerSetNow(){
-  const type=activePicker;
-  if(!['giris','cikis','edit-giris','edit-cikis'].includes(type)) return;
-  const n=new Date();
-  const h=n.getHours(), m=n.getMinutes();
-  const hEl=document.getElementById('hcol');
-  const mEl=document.getElementById('mcol');
-  if(hEl) hEl.scrollTo({top:h*56, behavior:'auto'});
-  if(mEl) mEl.scrollTo({top:m*56, behavior:'auto'});
-  const val=pad(h)+':'+pad(m);
-  if(type==='giris') selGiris=val;
-  if(type==='cikis') selCikis=val;
-  if(type==='edit-giris') editState.giris=val;
-  if(type==='edit-cikis') editState.cikis=val;
-  if(hEl) hEl.querySelectorAll('.picker-col-item').forEach((it,j)=>it.classList.toggle('active',j===h));
-  if(mEl) mEl.querySelectorAll('.picker-col-item').forEach((it,j)=>it.classList.toggle('active',j===m));
-}
-
-function closePicker(){
-  const type=activePicker;
-
-  // Saat picker'ları: scrollTop'tan direkt oku (race condition'ı önler)
-  if(type==='giris'||type==='cikis'||type==='edit-giris'||type==='edit-cikis'){
-    const hEl=document.getElementById('hcol');
-    const mEl=document.getElementById('mcol');
-    if(hEl&&mEl){
-      const h=Math.min(Math.round(hEl.scrollTop/56),23);
-      const m=Math.min(Math.round(mEl.scrollTop/56),59);
-      const val=pad(h)+':'+pad(m);
-      if(type==='giris'){
-        selGiris=val;
-      }
-      if(type==='cikis') selCikis=val;
-      if(type==='edit-giris'){editState.giris=val;updateEditButtons();}
-      if(type==='edit-cikis'){editState.cikis=val;updateEditButtons();}
-    }
-  }
-
-  // Gün picker
-  if(type==='gun'){
-    const el=document.getElementById('gun-col');
-    if(el){
-      const[ky,kmo]=currentKey.split('-').map(Number);
-      const daysInMonth=new Date(ky,kmo,0).getDate();
-      const validDays=DAYS.slice(0,daysInMonth);
-      const idx=Math.min(Math.round(el.scrollTop/64),validDays.length-1);
-      selGun=validDays[Math.max(0,idx)];
-      const cmtChk=document.getElementById('chk-cmt');
-      if(cmtChk) cmtChk.checked=isSaturdayDay(selGun,currentKey);
-    }
-  }
-
-  // Ayarlar saat picker'ları: scrollTop'tan oku
-  if(type==='set-baslangic'||type==='set-bitis'){
-    const hEl=document.getElementById('shcol');
-    const mEl=document.getElementById('smcol');
-    if(hEl&&mEl){
-      const h=Math.min(Math.round(hEl.scrollTop/56),23);
-      const m=Math.min(Math.round(mEl.scrollTop/56),59);
-      const val=pad(h)+':'+pad(m);
-      const field=type==='set-baslangic'?'baslangic':'bitis';
-      if(saatFor(currentKey)[field]!==val){
-        setSaat(currentKey,field,val);
-        showToast(currentKey<getTodayKey()?`✓ Sadece ${keyLabel(currentKey)} saatleri güncellendi`:`✓ ${keyLabel(currentKey)} ve sonrası güncellendi`);
-      }
-      saveSettings();
-    }
-  }
-
-  updatePickerButtons();
-  document.getElementById('picker-overlay').classList.remove('open');
-  activePicker=null;
-}
-
-function overlayClick(e){
-  if(e.target===document.getElementById('picker-overlay')) closePicker();
 }
 
 // Ana formdaki gün listesi (telefonun kendi seçicisi): ayın günleri, ay değişince yeniden kurulur
