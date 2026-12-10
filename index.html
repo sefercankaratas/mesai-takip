@@ -250,6 +250,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);over
 .cal-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:9px;color:var(--txt2);padding:0 2px}
 .cal-day.no-rec.is-sat{background:rgba(74,158,255,.08);color:var(--blue);opacity:.8}
 .cal-day.no-rec.is-sun{opacity:.3}
+.cal-day.no-rec.is-tatil{background:rgba(255,79,79,.12);border-color:rgba(255,79,79,.25);color:var(--red);opacity:1}
+.cal-day.no-rec.is-arife{background:linear-gradient(135deg,var(--s2) 50%,rgba(255,79,79,.14) 50%);color:var(--red);opacity:.85}
+.cal-day.tatil-mark::after{content:'';position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--red)}
 .cal-day.has-rec,.cal-day.has-neg,.cal-day.is-cmt{cursor:pointer}
 
 /* ── WEEK HEADER ── */
@@ -400,6 +403,7 @@ input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding
     <div style="margin-bottom:12px">
       <div class="plabel">Gün</div>
       <select class="picker-btn sel-gun placeholder" id="btn-gun" onchange="onGunSelect(this.value)"></select>
+      <div id="gun-tatil" style="display:none;margin-top:6px;text-align:center;font-size:12px;font-weight:600;color:var(--red)"></div>
     </div>
 
     <!-- GİRİŞ -->
@@ -788,7 +792,7 @@ input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-09.1';
+const APP_VERSION='2026-12-10.1';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -802,6 +806,40 @@ function escapeHtml(s){
 function isSundayDay(gun,key){return getDayOfWeek(gun,key)===0;}
 function isSaturdayDay(gun,key){return getDayOfWeek(gun,key)===6;}
 function dayMonthLabel(gun,key){const m=parseInt(key.split('-')[1])-1;const dow=getDayOfWeek(gun,key);return gun+' '+MONTHS[m]+' '+GUN_ADLARI[dow];}
+
+// ── RESMİ TATİLLER ─────────────────────────────────────
+// Sabit tarihli tatiller her yıl aynı. Dini bayramlar Diyanet takvimine göre yıl yıl girilir
+// (yeni yılın tarihleri açıklanınca DINI_TATIL'e eklenmeli).
+const SABIT_TATIL={'01-01':'Yılbaşı','04-23':'Ulusal Egemenlik ve Çocuk Bayramı','05-01':'Emek ve Dayanışma Günü',
+  '05-19':'Gençlik ve Spor Bayramı','07-15':'Demokrasi ve Milli Birlik Günü','08-30':'Zafer Bayramı','10-29':'Cumhuriyet Bayramı'};
+const DINI_TATIL={
+  2025:{ram:['03-30','03-31','04-01'],ramArife:'03-29',kur:['06-06','06-07','06-08','06-09'],kurArife:'06-05'},
+  2026:{ram:['03-20','03-21','03-22'],ramArife:'03-19',kur:['05-27','05-28','05-29','05-30'],kurArife:'05-26'},
+  2027:{ram:['03-09','03-10','03-11'],ramArife:'03-08',kur:['05-16','05-17','05-18','05-19'],kurArife:'05-15'},
+};
+// {ad, yarim}: yarim=true arife (13:00'ten sonrası tatil); tatil değilse null
+function tatilBilgi(gun,key){
+  const[y,mo]=key.split('-');
+  const md=mo+'-'+String(gun).padStart(2,'0');
+  const d=DINI_TATIL[+y];
+  const adlar=[];
+  if(SABIT_TATIL[md]) adlar.push(SABIT_TATIL[md]);
+  if(d){
+    const i=d.ram.indexOf(md); if(i>=0) adlar.push(`Ramazan Bayramı ${i+1}. gün`);
+    const j=d.kur.indexOf(md); if(j>=0) adlar.push(`Kurban Bayramı ${j+1}. gün`);
+  }
+  if(adlar.length) return {ad:adlar.join(' · '),yarim:false};
+  if(md==='10-28') return {ad:'Cumhuriyet Bayramı arifesi (yarım gün)',yarim:true};
+  if(d&&md===d.ramArife) return {ad:'Ramazan Bayramı arifesi (yarım gün)',yarim:true};
+  if(d&&md===d.kurArife) return {ad:'Kurban Bayramı arifesi (yarım gün)',yarim:true};
+  return null;
+}
+function isTatilGunu(gun,key){const t=tatilBilgi(gun,key);return !!t&&!t.yarim;}
+// Gün seçilince "Tam Mesai" varsayılanı: Cumartesi ya da (Pazar olmayan) resmi tatil
+function tamMesaiVarsayilan(gun,key){
+  const dow=getDayOfWeek(gun,key);
+  return dow===6||(dow!==0&&isTatilGunu(gun,key));
+}
 
 function mkKey(y,m){return y+'-'+String(m+1).padStart(2,'0')}
 function keyLabel(k){const[y,m]=k.split('-');return MONTHS[parseInt(m)-1]+' '+y}
@@ -909,9 +947,8 @@ function syncGunToday(){
   if(selGun) return;
   if(currentKey!==getTodayKey()) return;
   selGun=defaultGunHesapla();
-  const vdow=getDayOfWeek(selGun,currentKey);
   const cmtChk=document.getElementById('chk-cmt');
-  if(cmtChk) cmtChk.checked=(vdow===6);
+  if(cmtChk) cmtChk.checked=tamMesaiVarsayilan(selGun,currentKey);
   updatePickerButtons();
 }
 
@@ -921,14 +958,17 @@ function fillGunSelect(gb){
   const[y,mo]=currentKey.split('-').map(Number);
   const n=new Date(y,mo,0).getDate();
   let html='<option value="">Gün seçin</option>';
-  for(let d=1;d<=n;d++) html+=`<option value="${d}">${dayMonthLabel(d,currentKey)}</option>`;
+  for(let d=1;d<=n;d++){
+    const t=tatilBilgi(d,currentKey);
+    html+=`<option value="${d}">${dayMonthLabel(d,currentKey)}${t?(t.yarim?' · Arife':' · Tatil'):''}</option>`;
+  }
   gb.innerHTML=html;
   gb.dataset.key=currentKey;
 }
 function onGunSelect(v){
   selGun=v?parseInt(v):null;
   const cmtChk=document.getElementById('chk-cmt');
-  if(cmtChk&&selGun) cmtChk.checked=isSaturdayDay(selGun,currentKey);
+  if(cmtChk&&selGun) cmtChk.checked=tamMesaiVarsayilan(selGun,currentKey);
   updatePickerButtons();
 }
 function updatePickerButtons(){
@@ -943,8 +983,14 @@ function updatePickerButtons(){
       fillGunSelect(gb);
       gb.value=String(selGun);
       gb.classList.remove('placeholder');
-      gb.style.color=isSun?'var(--red)':isSat?'var(--blue)':'';
+      gb.style.color=(isSun||isTatilGunu(selGun,currentKey))?'var(--red)':isSat?'var(--blue)':'';
     }else{fillGunSelect(gb);gb.value='';gb.classList.add('placeholder');gb.style.color='';}
+  }
+  const th=document.getElementById('gun-tatil');
+  if(th){
+    const t=selGun?tatilBilgi(selGun,currentKey):null;
+    th.style.display=t?'block':'none';
+    th.textContent=t?'🎉 '+t.ad:'';
   }
   setTimeInp(gi,selGiris);
   setTimeInp(gc,selCikis);
@@ -1637,9 +1683,11 @@ function renderCalendar(){
       if(isSaturday) extraCls=' is-sat';
       if(isSunday) extraCls=' is-sun';
     }
+    const tt=tatilBilgi(d,currentKey);
+    if(tt) extraCls+=r?' tatil-mark':(tt.yarim?' is-arife':' is-tatil');
     if(isThisMonth&&d===now().getDate()) cls+=' today-mark';
     const clickable=!!r;
-    html+=`<div class="cal-day ${cls}${extraCls}"${clickable?` onclick="openDayDetail(${d})" style="cursor:pointer"`:''}>
+    html+=`<div class="cal-day ${cls}${extraCls}"${tt?` title="${tt.ad}"`:''}${clickable?` onclick="openDayDetail(${d})" style="cursor:pointer"`:''}>
       ${d}${r?'<span class="cal-dot"></span>':''}
     </div>`;
   }
@@ -1648,6 +1696,7 @@ function renderCalendar(){
     <span><span style="color:var(--green)">●</span> Mesai</span>
     <span><span style="color:var(--red)">●</span> Eksi</span>
     <span><span style="color:var(--blue)">●</span> Cumartesi</span>
+    <span><span style="color:var(--red)">■</span> Tatil</span>
     <span style="color:var(--txt3)">■ Kayıtsız</span>
   </div>`;
   html+='</div>';
@@ -1670,7 +1719,7 @@ function makeDayCard(r,showEdit){
       <div class="swipe-content" onclick="openDayDetailByTs(${r.ts})" style="cursor:pointer">
         <div class="ds-top" style="gap:8px">
           <div style="min-width:0">
-            <div class="ds-day" style="font-size:16px;line-height:1.3;white-space:nowrap;${isSundayDay(r.gun,currentKey)?'color:var(--red)':r.isCmt?'color:var(--blue)':''}">${dayMonthLabel(r.gun,currentKey)}${r.isPaz?` <span style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">PAZ</span>`:''}</div>
+            <div class="ds-day" style="font-size:16px;line-height:1.3;white-space:nowrap;${(isSundayDay(r.gun,currentKey)||isTatilGunu(r.gun,currentKey))?'color:var(--red)':r.isCmt?'color:var(--blue)':''}">${dayMonthLabel(r.gun,currentKey)}${r.isPaz?` <span style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">PAZ</span>`:''}${(()=>{const t=tatilBilgi(r.gun,currentKey);return t?` <span title="${t.ad}" style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">${t.yarim?'ARİFE':'TATİL'}</span>`:''})()}</div>
             <div class="ds-times">${r.giris} → ${cikisStr}${!r.pending&&r.gecMin>0?` <span style="font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;color:var(--red);background:rgba(255,79,79,.1);border:1px solid rgba(255,79,79,.25);border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap">⏰ ${m2s(r.gecMin)} geç</span>`:''}</div>
           </div>
           <div class="ds-right" style="display:flex;align-items:flex-start;gap:8px;flex-shrink:0">
