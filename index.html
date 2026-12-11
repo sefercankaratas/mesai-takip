@@ -791,7 +791,7 @@ input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-10.2';
+const APP_VERSION='2026-12-11.1';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1727,13 +1727,20 @@ function makeDayCard(r,showEdit){
   const ucretCls=neg?'ds-mesai minus':'ds-ucret';
   const noteRow=r.not?`<div class="ds-bottom"><div class="ds-note">${escapeHtml(r.not)}</div></div>`:'';
   const cikisStr=r.pending?'<span style="color:var(--gold)">⏳ devam ediyor</span>':r.cikis;
+  // Bitişten sonraki 15dk tolerans içinde çıkıldıysa (mesai sayılmaz) kartta belirt
+  const tolDk=(()=>{
+    if(r.pending||r.isCmt||r.isPaz||isSundayDay(r.gun,currentKey)||!r.cikis) return 0;
+    const bit=t2m(saatFor(currentKey).bitis), c=t2m(r.cikis);
+    return (c>bit&&c<=bit+BITIS_TOLERANS_DK)?c-bit:0;
+  })();
+  const tolBadge=tolDk?` <span title="Bitişten sonraki ${BITIS_TOLERANS_DK} dk mesaiye sayılmaz" style="font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;color:var(--txt2);background:var(--s2);border:1px solid var(--border2);border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap">⏱ ${tolDk}dk tolerans</span>`:'';
   return `<div class="day-sum" data-ts="${r.ts}">
     <div class="swipe-inner">
       <div class="swipe-content" onclick="openDayDetailByTs(${r.ts})" style="cursor:pointer">
         <div class="ds-top" style="gap:8px">
           <div style="min-width:0">
             <div class="ds-day" style="font-size:16px;line-height:1.3;white-space:nowrap;${(isSundayDay(r.gun,currentKey)||isTatilGunu(r.gun,currentKey))?'color:var(--red)':r.isCmt?'color:var(--blue)':''}">${dayMonthLabel(r.gun,currentKey)}${r.isPaz?` <span style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">PAZ</span>`:''}${(()=>{const t=tatilBilgi(r.gun,currentKey);return t?` <span title="${t}" style="font-size:10px;font-weight:700;color:var(--red);vertical-align:middle">TATİL</span>`:''})()}</div>
-            <div class="ds-times">${r.giris} → ${cikisStr}${!r.pending&&r.gecMin>0?` <span style="font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;color:var(--red);background:rgba(255,79,79,.1);border:1px solid rgba(255,79,79,.25);border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap">⏰ ${m2s(r.gecMin)} geç</span>`:''}</div>
+            <div class="ds-times">${r.giris} → ${cikisStr}${!r.pending&&r.gecMin>0?` <span style="font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;color:var(--red);background:rgba(255,79,79,.1);border:1px solid rgba(255,79,79,.25);border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap">⏰ ${m2s(r.gecMin)} geç</span>`:''}${tolBadge}</div>
           </div>
           <div class="ds-right" style="display:flex;align-items:flex-start;gap:8px;flex-shrink:0">
             <div>
