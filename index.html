@@ -791,7 +791,7 @@ input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-11.2';
+const APP_VERSION='2026-12-13.1';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1818,10 +1818,48 @@ function renderArchive(){
     el.innerHTML='<div class="empty"><div class="empty-ico">🗂</div><div class="empty-txt">Henüz hiç kayıt yok.</div></div>';
     return;
   }
-  el.innerHTML=keys.map(k=>{
+  // Ay bazında özet: ücret her ayın kendi saatlik ücretiyle hesaplanır
+  const ozet=k=>{
     const u=payNum(k,'saatlikUcret');
     const recs=getRecs(k);
     const ekM=ekToplam(k);
+    const total=recs.reduce((s,r)=>s+(r.pending?0:(r.mesaiMin||0)),0)+ekM;
+    const done=recs.filter(r=>!r.pending);
+    return {k,u,recs,ekM,total,para:u>0?(total/60)*u:0,
+      gun:new Set(done.map(r=>r.gun)).size,
+      gecGun:new Set(done.filter(r=>r.gecMin>0).map(r=>r.gun)).size,
+      gecDk:done.reduce((s,r)=>s+(r.gecMin||0),0)};
+  };
+  const yillar={};
+  keys.forEach(k=>{const y=k.slice(0,4);(yillar[y]=yillar[y]||[]).push(ozet(k));});
+  const yilKart=(y,aylar)=>{
+    const t=aylar.reduce((s,a)=>s+a.total,0);
+    const para=aylar.reduce((s,a)=>s+a.para,0);
+    const gun=aylar.reduce((s,a)=>s+a.gun,0);
+    const gecGun=aylar.reduce((s,a)=>s+a.gecGun,0);
+    const gecDk=aylar.reduce((s,a)=>s+a.gecDk,0);
+    const ek=aylar.reduce((s,a)=>s+a.ekM,0);
+    const enIyi=aylar.reduce((b,a)=>(!b||a.total>b.total)?a:b,null);
+    const satir=(l,v,c)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--border);font-size:13px"><span style="color:var(--txt2)">${l}</span><span style="font-family:'DM Mono',monospace;font-weight:600;${c?`color:${c}`:''}">${v}</span></div>`;
+    return `<div class="card" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+        <div class="ctitle" style="margin:0">${y} Özeti</div>
+        <div style="font-size:11px;color:var(--txt3)">${aylar.length} ay</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px">
+        <div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--txt3)">TOPLAM MESAİ</div>
+          <div style="font-family:'DM Mono',monospace;font-size:24px;font-weight:700;color:${t<0?'var(--red)':'var(--green)'}">${m2s(t,t!==0)}</div></div>
+        ${para?`<div style="text-align:right"><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--txt3)">MESAİ ÜCRETİ</div>
+          <div style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--gold)">${fmoney(para)}</div></div>`:''}
+      </div>
+      ${satir('Çalışılan gün',gun+' gün')}
+      ${satir('Geç kalınan',gecGun?`${gecGun} gün · ${m2s(gecDk)}`:'—',gecGun?'var(--red)':'')}
+      ${ek?satir('Evden / ek süre',m2s(ek,true),'var(--blue)'):''}
+      ${enIyi&&enIyi.total>0?satir('En çok mesai',`${MONTHS[parseInt(enIyi.k.slice(5))-1]} · ${m2s(enIyi.total,true)}`,'var(--gold)'):''}
+    </div>`;
+  };
+  el.innerHTML=Object.keys(yillar).sort().reverse().map(y=>yillar[y].map(a=>{
+    const {k,u,recs,ekM}=a;
     const total=recs.reduce((s,r)=>s+(r.mesaiMin||0),0)+ekM;
     const ucret=u>0?fmoney((total/60)*u):null;
     return `<div class="arc-row${k===currentKey?' cur':''}" onclick="goToMonth('${k}')">
@@ -1831,7 +1869,7 @@ function renderArchive(){
         ${ucret?`<div class="arc-ucret">${ucret}</div>`:''}
       </div>
     </div>`;
-  }).join('');
+  }).join('')+yilKart(y,yillar[y])+'<div style="height:14px"></div>').join('');
 }
 function goToMonth(k){
   currentKey=k;localStorage.setItem('mesai_current',currentKey);
