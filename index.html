@@ -792,7 +792,7 @@ input.time-inp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding
 <script>
 // ── SÜRÜM ──────────────────────────────────────────────
 // Her güncellemede değiştir: ana ekran uygulaması yeni sürümü görünce kendini yeniler.
-const APP_VERSION='2026-12-17.1';
+const APP_VERSION='2026-12-17.2';
 
 // ── CONSTANTS ──────────────────────────────────────────
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -2108,31 +2108,49 @@ function checkMonthBackupBar(){
 }
 
 // ── REFRESH ────────────────────────────────────────────
-// ── HIZLI KAYIT: bugün kayıt yoksa tek dokunuşla giriş = iş başlangıcı, çıkış = şu an ──
+// ── HIZLI KAYIT ──
+// Bugün kayıt yoksa: tek dokunuşla giriş = iş başlangıcı, çıkış = şu an.
+// Bugün sabah yalnız girişi kaydedilmiş (çıkış bekleyen) kayıt varsa: çıkışı şu an olarak tamamlar.
+// Görüntülenen aydan bağımsız, hep bugüne yazar. Pazar ve bitmiş kayıt varsa görünmez.
+function quickPlan(){
+  const n=now(), key=getTodayKey(), gun=n.getDate();
+  if(n.getDay()===0) return null;
+  const recs=getRecs(key).filter(r=>r.gun===gun);
+  if(recs.some(r=>!r.pending)) return null;
+  const bekleyen=recs.find(r=>r.pending)||null;
+  const giris=bekleyen?bekleyen.giris:saatFor(key).baslangic, cikis=nowHM();
+  if(t2m(cikis)<=t2m(giris)) return null;
+  const cmt=bekleyen?!!bekleyen.isCmt:tamMesaiVarsayilan(gun,key);
+  return {key,gun,giris,cikis,cmt,bekleyen,calc:calcRecord(giris,cikis,cmt,false,key)};
+}
 function renderQuickCard(){
   const el=document.getElementById('quick-card');
   if(!el) return;
-  const n=now(), key=getTodayKey(), gun=n.getDate();
-  const goster=currentKey===key && n.getDay()!==0 && !getRecs(key).some(r=>r.gun===gun);
-  if(!goster){el.innerHTML='';return;}
-  const giris=saatFor(key).baslangic, cikis=nowHM();
-  if(t2m(cikis)<=t2m(giris)){el.innerHTML='';return;}
-  const cmt=tamMesaiVarsayilan(gun,key);
-  const c=calcRecord(giris,cikis,cmt,false,key);
-  const mesai=c.mesaiMin===0?'mesai yok':m2s(c.mesaiMin,true)+' mesai';
+  const p=quickPlan();
+  if(!p){el.innerHTML='';return;}
+  const mesai=p.calc.mesaiMin===0?'mesai yok':m2s(p.calc.mesaiMin,true)+' mesai';
   el.innerHTML=`<button type="button" class="btn-save" onclick="quickSave()" style="display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:14px 18px;margin-bottom:12px">
-    <span><span style="display:block;font-size:16px">⚡ Bugünü kaydet</span>
-      <span style="display:block;font-size:12px;font-weight:600;opacity:.75;margin-top:2px">${dayMonthLabel(gun,key)}${cmt?' · Tam Mesai':''}</span></span>
-    <span style="text-align:right;font-family:'DM Mono',monospace"><span style="display:block;font-size:17px">${giris} → ${cikis}</span>
+    <span><span style="display:block;font-size:16px">⚡ ${p.bekleyen?'Çıkışı kaydet':'Bugünü kaydet'}</span>
+      <span style="display:block;font-size:12px;font-weight:600;opacity:.75;margin-top:2px">${dayMonthLabel(p.gun,p.key)}${p.cmt?' · Tam Mesai':''}</span></span>
+    <span style="text-align:right;font-family:'DM Mono',monospace"><span style="display:block;font-size:17px">${p.giris} → ${p.cikis}</span>
       <span style="display:block;font-size:12px;font-weight:600;opacity:.75;margin-top:2px">${mesai}</span></span>
   </button>`;
 }
 function quickSave(){
-  const n=now(), key=getTodayKey(), gun=n.getDate();
-  if(currentKey!==key||getRecs(key).some(r=>r.gun===gun)){renderQuickCard();return;}
-  selGun=gun; selGiris=saatFor(key).baslangic; selCikis=nowHM();
-  document.getElementById('chk-cmt').checked=tamMesaiVarsayilan(gun,key);
-  addRecord();
+  const p=quickPlan();
+  if(!p){renderQuickCard();return;}
+  const recs=getRecs(p.key);
+  const {mesaiMin,farkMin,gecKatki,gecMin}=p.calc;
+  if(p.bekleyen){
+    const i=recs.findIndex(r=>r.ts===p.bekleyen.ts);
+    if(i<0){renderQuickCard();return;}
+    recs[i]={...recs[i],cikis:p.cikis,mesaiMin,farkMin,gecKatki,gecMin,isPaz:false,pending:false};
+  }else{
+    recs.push({gun:p.gun,giris:p.giris,cikis:p.cikis,mesaiMin,farkMin,gecKatki,gecMin,isCmt:p.cmt,isPaz:false,not:'',ts:Date.now(),pending:false});
+  }
+  saveRecs(p.key,recs);
+  refreshAll();
+  showToast('✓ '+(p.bekleyen?'Çıkış kaydedildi':'Bugün kaydedildi')+(mesaiMin>0?' — '+m2s(mesaiMin)+' mesai':''));
 }
 setInterval(()=>{if(document.visibilityState==='visible')renderQuickCard();},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')renderQuickCard();});
